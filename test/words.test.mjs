@@ -1,0 +1,7 @@
+/* 게임 안에서 고친 글. 어디에 있던 글인지로 가리고, 바뀌는 숫자는 그대로 살린다 */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { Words } from '../src/words.js';
+test('고친 글은 고친 자리에서만 바뀐다', () => { const w = new Words(); w.put('menu', '뛰기', '점프'); assert.equal(w.of('menu', '뛰기'), '점프'); assert.equal(w.of('line', '뛰기'), '뛰기'); });
+test('숫자가 바뀌어도 고친 글이 따라간다', () => { const w = new Words(); w.put('place', '해발 320m', '높이 320미터'); assert.equal(w.of('place', '해발 1204m'), '높이 1204미터'); w.put('gain', '아래로 −36', '내려가는 빠르기 −36'); assert.equal(w.of('gain', '아래로 +9'), '내려가는 빠르기 +9'); w.put('say', '스릴 5, 시속 50km', '시속 50km 스릴 5'); assert.equal(w.of('say', '스릴 7, 시속 90km'), '시속 90km 스릴 7'); });
+test('숫자를 지우거나 새로 적어도 된다', () => { const w = new Words(); w.put('place', '해발 320m', '높다'); assert.equal(w.of('place', '해발 9m'), '높다'); w.put('line', '걷기', '10걸음 걷기 {1}'); assert.equal(w.of('line', '걷기'), '10걸음 걷기 {1}'); });
+test('도로 똑같이 적거나 비우면 원래 글이다. 게임에 구워 둔 것도 되돌릴 수 있다', () => { const w = new Words({ 'menu/뛰기': '점프' }); assert.equal(w.of('menu', '뛰기'), '점프'); w.put('menu', '뛰기', '뛰기'); assert.equal(w.of('menu', '뛰기'), '뛰기'); assert.deepEqual(w.all, {}); w.put('menu', '강습', '배우기'); w.put('menu', '강습', ' '); assert.equal(w.of('menu', '강습'), '강습'); assert.equal(new Words({ 'menu/뛰기': '점프' }, JSON.parse(JSON.stringify(w.mine))).of('menu', '뛰기'), '뛰기'); });
+test('숫자뿐인 글은 고칠 글이 아니다', () => { const w = new Words(); for (const s of ['152', ' ', '−3.4', '1:02.5']) assert.ok(!w.can(s), s); assert.ok(w.can('km/h') && w.can('해발 3m')); });
