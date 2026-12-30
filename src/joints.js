@@ -1,26 +1,22 @@
-/* 관절 게이지. 관절마다 위 토막에서 아래 토막까지의 각도를 호 하나로 그린다. 밝은 호는 지금 각도, 옅은 호는 닿을 수 있는 끝까지다.
-   어깨와 고관절은 벌린 만큼, 팔꿈치와 무릎은 편 만큼 길다. 허리는 곧은 자리에서 비틀고 굽힌 쪽으로 자란다 */
-import { LO, HI, WAIST, LIMB, NQ, spread, pose, frame } from './body.js'; import { Line } from './stroke.js';
-const { sin, cos, acos, abs, hypot, min, max } = Math, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = v => { const l = hypot(...v) || 1; return v.map(c => c / l); };
-/* 호의 반지름(m) */ const R = { shoulder: .17, elbow: .1, hip: .24, knee: .14, twist: .3, bend: .3 };
-/* 관절 o 에서 방향 d 를 축 n 둘레로 돌린 자리 */ const turn = (o, r, d, n) => { const m = cross(n, d); return t => o.map((c, i) => c + r * (d[i] * cos(t) + m[i] * sin(t))); };
-/* q: 자세, f: pose 가 푼 몸. 자리는 몸 좌표다. limb: 그 관절을 움직이는, 잡을 수 있는 것 */
-export function arcs(q, f) {
-  const { a, t, C, hinge } = f, out = [], seg = (i, s = 1) => [t[i * 3] * s, t[i * 3 + 1] * s, t[i * 3 + 2] * s], at = i => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]], angle = (u, v) => acos(min(1, max(-1, dot(u, v))));
-  for (const [root, mid, k, i, h, down, front] of [['shoulder', 'elbow', 'H', 3, 0, [-C[1], -C[4], -C[7]], [C[2], C[5], C[8]]], ['hip', 'knee', 'F', 9, 6, [0, -1, 0], [0, 0, 1]]]) for (let n = 0; n < 2; n++) {
-    const j = i + n * 3, s = n ? 1 : -1, S = 'LR'[n], limb = S + k, up = seg(j), low = seg(j + 1);
-    { /* 몸통을 따라 내려간 쪽에서 위팔(허벅지)까지. 몸에 붙인 팔다리도 옆으로 벌어질 것으로 안다 */ const now = angle(down, up), c = cross(down, up), n = unit(hypot(...c) > 1e-6 ? c : front.map(x => x * s)); out.push({ key: root + S, limb, o: at(j), r: R[root], from: 0, now, full: max(now, END[root + S] || 0), at: turn(at(j), R[root], down, n) }); }
-    { /* 위 토막에서 접힌 안쪽으로 돌아 아래 토막까지. 곧게 편 언저리에서도 굽는 축은 정해져 있다 */ const back = up.map(x => -x), x = [0, 1, 2].map(l => -hinge[h + n * 3 + l]); out.push({ key: mid + S, limb, o: at(j + 1), r: R[mid], from: 0, now: angle(back, low), full: max(angle(back, low), END[mid + S] || 0), at: turn(at(j + 1), R[mid], back, x) }); }
-  }
-  const o = [0, WAIST, 0], tw = q[0]; out.push({ key: 'twist', limb: 'waist', o, r: R.twist, from: LO[0], now: tw, full: HI[0], at: t => [R.twist * sin(t), WAIST, R.twist * cos(t)] }, { key: 'bend', limb: 'waist', o, r: R.bend, from: LO[1], now: q[1], full: HI[1], at: t => [R.bend * sin(tw) * sin(t), WAIST + R.bend * cos(t), R.bend * cos(tw) * sin(t)] }); return out;
-}
-/* 닿을 수 있는 끝: 팔다리를 다 벌리고 다 편 몸에서 잰 각도 */ const END = {}; { const q = new Float64Array(NQ), p = [0, 0, 0]; for (const k in LIMB) q.set(spread(1, 1, 0, LIMB[k], p), LIMB[k]); for (const g of arcs(q, pose(q, frame()))) END[g.key] = g.now; }
-const FINE = .12;
+/* 관절 게이지. 화면 한쪽에 가만히 선 실루엣이 있고, 관절마다 곁의 눈금자에서 표시가 오르내린다. 몸이 어디를 보든, 땅이든 공중이든 읽는 법은 하나다:
+   맨 아래가 모으고 굽힌 끝, 맨 위가 벌리고 편 끝이다. 허리만 가운데가 곧은 자리이고, 가로는 비틀기, 세로는 굽히기(아래)와 젖히기(위)다 */
+import { LIMB, LO, HI, openOf, farOf } from './body.js'; import { BENT } from './controls.js'; import { svg, put } from './stroke.js';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), part = (v, i) => clamp(v < 0 ? -v / LO[i] : v / HI[i], -1, 1);
+/* 실루엣(뒤에서 본 몸, 150×206)에서 관절의 자리. 눈금자는 그 바깥쪽에 선다 */ const HALF = 11, OUT = 18;
+const ROOT = { H: ['shoulder', 57, 21], F: ['hip', 114, 10] }, MID = { H: ['elbow', 90, 31], F: ['knee', 156, 14] };
+export const JOINTS = [...Object.keys(LIMB).flatMap(limb => [ROOT, MID].map(set => { const [name, y, dx] = set[limb[1]], s = limb[0] === 'L' ? -1 : 1; return { key: name + limb[0], limb, x: 75 + s * (dx + OUT), y }; })), { key: 'twist', limb: 'waist', x: 75, y: 106, flat: true }, { key: 'bend', limb: 'waist', x: 75, y: 82 }];
+/* q: 자세. 조작하는 만큼 그대로다. 버튼을 누른 채 끌면 어깨(고관절), 휠을 굴리면 팔꿈치(무릎)의 표시만 간다 */
+export function levels(q) { const o = { twist: part(q[0], 0), bend: part(q[1], 1) }; for (const k in LIMB) { const i = LIMB[k], [r, m] = [ROOT, MID].map(s => s[k[1]][0] + k[0]); o[r] = openOf(q, i); o[m] = clamp((farOf(q, i) - BENT) / (1 - BENT), 0, 1); } return o; }
+const BODY = [['M54 57L44 90', 12], ['M96 57L106 90', 12], ['M44 90L38 122', 9], ['M106 90L112 122', 9], ['M65 114L61 156', 15], ['M85 114L89 156', 15], ['M61 156L58 196', 11], ['M89 156L92 196', 11]];
 export class Joints {
-  constructor(root) { this.root = root; this.lines = {}; }
-  /* spot: 몸 좌표를 화면의 자리로(눈 뒤면 null), held: 잡고 있는 손발 */
-  draw(on, q, f, spot, held) {
-    if (!on) { for (const k in this.lines) for (const l of this.lines[k]) l.set(''); return; }
-    for (const g of arcs(q, f)) { const [rest, now] = this.lines[g.key] ||= [new Line(this.root, 'joint'), new Line(this.root, 'joint')], path = (a, b) => { const n = max(1, Math.ceil(abs(b - a) / FINE)); let d = ''; for (let i = 0; i <= n; i++) { const p = spot(g.at(a + (b - a) * i / n)); if (!p) return ''; d += (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); } return d; }, hot = held.has(g.limb); rest.set(path(g.from, g.full), hot ? .4 : .22); now.set(path(0, g.now), hot ? 1 : .62); }
+  constructor(root) {
+    const add = (to, t, c, o) => { const e = svg(t, c); put(e, o); to.append(e); return e; };
+    /* 밝은 눈 위에서도 보이도록 같은 몸을 조금 크게, 어둡게 먼저 깐다 */ for (const [c, grow] of [['back', 4], ['body', 0]]) { const g = add(root, 'g', c, {}); add(g, 'circle', 'trunk', { cx: 75, cy: 27, r: 11 }); add(g, 'path', 'trunk', { d: 'M54 50Q75 44 96 50L89 86L91 116L59 116L61 86Z' }); for (const [d, w] of BODY) add(g, 'path', '', { d, 'stroke-width': w + grow }); }
+    this.root = root; this.marks = JOINTS.map(j => { const g = add(root, 'g', 'ruler', {}), { x, y, flat } = j, line = (a, b) => flat ? `M${x + a} ${y + b}` : `M${x + b} ${y + a}`, to = (a, b) => line(a, b).replace('M', 'L'), rail = line(-HALF, 0) + to(HALF, 0) + [-HALF, HALF].map(e => line(e, -2) + to(e, 2)).join(''), tick = line(0, -4) + to(0, 4); add(g, 'path', 'under', { d: rail }); add(g, 'path', 'rail', { d: rail }); const m = add(g, 'g', '', {}); add(m, 'path', 'under tick', { d: tick }); add(m, 'path', 'tick', { d: tick }); return { ...j, g, m }; });
+  }
+  /* held: 잡고 있는 손발 */
+  draw(on, q, held) {
+    this.root.classList.toggle('off', !on); if (!on) return; const l = levels(q);
+    for (const { key, limb, flat, g, m } of this.marks) { const two = limb === 'waist', v = (two ? l[key] : l[key] * 2 - 1) * HALF; put(m, { transform: flat ? `translate(${v.toFixed(1)} 0)` : `translate(0 ${(-v).toFixed(1)})` }); g.classList.toggle('hot', held.has(limb)); }
   }
 }
