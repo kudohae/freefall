@@ -1,0 +1,20 @@
+/* 맵 하나를 풀고, 깎고, 칠한다. 오래 걸려서 화면과 따로 돈다. 1 이 1km 다 */
+import { inflate } from './atlas.js'; import { sheet } from './earth.js';
+const { min, max, sin, hypot, round, floor, abs } = Math, clamp = (x, a, b) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t, N = 700, W = 2048;
+/* 부드러운 얼룩. 칸마다의 값을 미리 뽑아 둔다 */
+function soft(x0, x1, y0, y1) { const a = floor(x0), b = floor(y0), w = floor(x1) - a + 2, V = new Float32Array(w * (floor(y1) - b + 2)); for (let k = 0; k < V.length; k++) { const s = sin((a + k % w) * 12.9898 + (b + floor(k / w)) * 78.233) * 43758.5453; V[k] = s - floor(s); } return (x, y) => { const i = floor(x), j = floor(y), f = x - i, h = y - j, k = (j - b) * w + i - a, p = f * f * (3 - 2 * f), q = h * h * (3 - 2 * h); return mix(mix(V[k], V[k + 1], p), mix(V[k + w], V[k + w + 1], p), q); }; }
+function carve(near, M, half, tree) {
+  const cell = 2 * half / M, spot = v => clamp(round((v + half) / cell - .5), 0, M - 1), H = (x, z) => near[spot(z) * M + spot(x)]; let low = 1e9, top = 0; for (const h of near) { if (h < low) low = h; if (h > top) top = h; }
+  const at = i => -half + i / (N - 1) * 2 * half, P = new Float32Array(N * N * 3), O = new Float32Array(N * N * 3), U = new Float32Array(N * N * 2), I = new Uint32Array((N - 1) ** 2 * 6), e = 2 * half / (N - 1);
+  for (let j = 0, k = 0, c = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const x = at(i), z = at(j), a = (H(x + e, z) - H(x - e, z)) / 2 / e, b = (H(x, z + e) - H(x, z - e)) / 2 / e, l = 1 / hypot(a, 1, b); P[k * 3] = x / 1000; P[k * 3 + 1] = H(x, z) / 1000; P[k * 3 + 2] = z / 1000; O[k * 3] = -a * l; O[k * 3 + 1] = l; O[k * 3 + 2] = -b * l; U[k * 2] = i / (N - 1); U[k * 2 + 1] = j / (N - 1); if (i && j) { I[c++] = k - N - 1; I[c++] = k - 1; I[c++] = k - N; I[c++] = k - N; I[c++] = k - 1; I[c++] = k; } }
+  /* 빛깔은 비탈과 높이에서 나온다 */ const C = new Uint8Array(W * W * 4), Q = new Uint8Array(W * W * 4), m = 2 * half / W, wide = soft(-half / 90, half / 90, -half / 90, half / 90), fine = soft(-half / 23, half / 23, -half / 23, half / 23), seam = soft(-half / 60, half / 60, low / 14, top / 14);
+  for (let j = 0, k = 0; j < W; j++) for (let i = 0; i < W; i++, k += 4) {
+    const x = -half + (i + .5) * m, z = -half + (j + .5) * m, h = H(x, z), a = (H(x + m, z) - H(x - m, z)) / 2 / m, b = (H(x, z + m) - H(x, z - m)) / 2 / m, l = 1 / hypot(a, 1, b); Q[k] = (-a * l * .5 + .5) * 255; Q[k + 1] = (l * .5 + .5) * 255; Q[k + 2] = (-b * l * .5 + .5) * 255; C[k + 3] = Q[k + 3] = 255;
+    const steep = hypot(a, b); if (steep < .004 && abs(H(x + 60, z) - h) < .15 && abs(H(x, z + 60) - h) < .15 && abs(H(x - 60, z - 60) - h) < .15) { C[k] = 42; C[k + 1] = 84; C[k + 2] = 104; continue; }
+    const wild = wide(x / 90, z / 90) * .6 + fine(x / 23, z / 23) * .4, bare = clamp((steep - .75 + (wild - .5) * .5) / .35, 0, 1), alp = clamp((h - tree + (wild - .5) * 500) / 500, 0, 1), wood = clamp((steep - .22 + (wild - .5) * .9) / .2, 0, 1) * (1 - alp), s = .82 + .36 * seam(x / 60, h / 14);
+    C[k] = mix(mix(mix(112, 62, wood), 126, alp), 150 * s, bare); C[k + 1] = mix(mix(mix(124, 80, wood), 120, alp), 144 * s, bare); C[k + 2] = mix(mix(mix(70, 48, wood), 98, alp), 134 * s, bare); }
+  /* 잘린 네 옆면. 땅의 끝에서 평평한 바닥까지 내려가고, 저마다 바깥을 본다 */ const base = low / 1000 - .35, V = [], E = [], J = [], side = (f, nx, nz) => { for (let i = 0; i < N; i++) { const k = f(i) * 3, q = V.length / 3; V.push(P[k], P[k + 1], P[k + 2], P[k], base, P[k + 2]); E.push(nx, 0, nz, nx, 0, nz); if (i) J.push(q - 2, q, q - 1, q - 1, q, q + 1); } };
+  side(i => i, 0, -1); side(j => j * N + N - 1, 1, 0); side(i => N * N - 1 - i, 0, 1); side(j => (N - 1 - j) * N, -1, 0);
+  return { low, top, base, P, O, U, I, C, Q, V: Float32Array.from(V), E: Float32Array.from(E), J: Uint32Array.from(J), W };
+}
+self.onmessage = async ({ data: { no, info, text, tree } }) => { try { const S = sheet(await inflate(text), info), B = carve(S.near, info.n, info.n * info.cell / 2, tree); self.postMessage({ no, S, B }, [S.raw, S.near, S.far, B.P, B.O, B.U, B.I, B.C, B.Q, B.V, B.E, B.J].map(a => a.buffer)); } catch (e) { self.postMessage({ no, bad: String(e) }); } };

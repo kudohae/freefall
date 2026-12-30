@@ -3,7 +3,8 @@
 import { press, vapor, thick } from './body.js'; import { COOL, dice } from './flow.js';
 const { exp, log, min, max } = Math; /* 수증기가 1/e 로 줄어드는 높이(m). 하늘이 맑으므로 어느 높이에서도 CLEAR 보다 축축하지 않다 */ const WET = 2200, CLEAR = .92, TOP = 4500;
 export class Weather {
-  constructor(seed, base, air = null) { const r = dice(seed ^ 0x77a1); this.base = base; this.air = air; this.t0 = 8 + 15 * r(); this.e0 = (.35 + .45 * r()) * vapor(this.t0); let most = 0; for (let h = 0; h <= TOP; h += 100) most = max(most, this.moist(base + h) / vapor(this.calm(base + h))); if (most > CLEAR) this.e0 *= CLEAR / most; }
+  /* sky: 브리핑에서 고른 하늘(almanac.js). 있으면 기온과 수증기를 거기에 묻고, 없으면 씨앗에서 뽑는다 */
+  constructor(seed, base, air = null, sky = null) { if (sky) { this.calm = sky.temp; this.moist = sky.moist; } const r = dice(seed ^ 0x77a1); this.base = base; this.air = air; this.t0 = 8 + 15 * r(); this.e0 = (.35 + .45 * r()) * vapor(this.t0); let most = 0; for (let h = 0; h <= TOP; h += 100) most = max(most, this.moist(base + h) / vapor(this.calm(base + h))); if (most > CLEAR) this.e0 *= CLEAR / most; }
   /* 햇볕을 셈하지 않은 기온 */ calm(y) { return this.t0 - COOL * (y - this.base); }
   /* 수증기의 압력 */ moist(y) { return this.e0 * exp(-(y - this.base) / WET); }
   temp(x, y, z) { return this.calm(y) + (this.air ? this.air.warm(x, y, z) : 0); }

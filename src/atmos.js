@@ -1,14 +1,25 @@
-/* 진짜 대기의 산란으로 하늘을 만든다. 해가 낮으면 저절로 노을이 된다 */
+/* 진짜 대기의 산란으로 하늘을 만든다. 해가 낮으면 저절로 노을이 된다. 그래픽 카드에서 풀어서 해를 끌어 옮기는 동안에도 한 장면 안에 끝난다 */
 import * as T from 'three';
 /* 6월 저녁 9시쯤의 시에라그. 해가 서북서에 낮게 걸려 북서쪽을 보는 벽을 비춘다 */ export const SUN = { azimuth: 306, elevation: 13 };
-export function atmosphere(sun, power = 20) {
-  const W = 1024, Hh = 512, w = 256, h = 128, Re = 6360e3, Ra = 6420e3, bR = [5.8e-6, 13.5e-6, 33.1e-6], bM = 9e-6, g = .78, o = [0, Re + 600, 0], S = [sun.x, sun.y, sun.z], P = new Float32Array(w * h * 3);
-  const hit = (p, d, R) => { const b = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], c = p[0] ** 2 + p[1] ** 2 + p[2] ** 2 - R * R, q = b * b - c; return q < 0 ? -1 : -b + Math.sqrt(q); };
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const el = Math.max(.004, ((j + .5) / h - .5) * Math.PI), a = ((i + .5) / w - .5) * 2 * Math.PI, d = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)], L = hit(o, d, Ra), N = 20, mu = d[0] * S[0] + d[1] * S[1] + d[2] * S[2], pr = 3 / (16 * Math.PI) * (1 + mu * mu), pm = 3 / (8 * Math.PI) * ((1 - g * g) * (1 + mu * mu)) / ((2 + g * g) * (1 + g * g - 2 * g * mu) ** 1.5); let or = 0, om = 0; const R = [0, 0, 0], M = [0, 0, 0]; let was = 0;
-    for (let k = 0; k < N; k++) { const t1 = L * ((k + 1) / N) ** 2, t = (was + t1) / 2, ds = t1 - was; was = t1; const p = o.map((v, n) => v + d[n] * t), ht = Math.hypot(...p) - Re, hr = Math.exp(-ht / 8000) * ds, hm = Math.exp(-ht / 1200) * ds; or += hr; om += hm; const l2 = hit(p, S, Ra); let lr = 0, lm = 0; for (let q = 0; q < 8; q++) { const t2 = l2 * (q + .5) / 8, hh = Math.max(0, Math.hypot(p[0] + S[0] * t2, p[1] + S[1] * t2, p[2] + S[2] * t2) - Re); lr += Math.exp(-hh / 8000) * l2 / 8; lm += Math.exp(-hh / 1200) * l2 / 8; } for (let c = 0; c < 3; c++) { const oz = [.65e-6, 1.88e-6, .085e-6][c], T0 = Math.exp(-(bR[c] * (or + lr) + bM * 1.1 * (om + lm) + oz * (or + lr))); R[c] += T0 * hr; M[c] += T0 * hm; } }
-    for (let c = 0; c < 3; c++) P[(j * w + i) * 3 + c] = Math.min(9, power * (R[c] * bR[c] * pr * 1.25 + M[c] * bM * pm));
+const F = `precision highp float;varying vec2 u;uniform vec3 sun;uniform float veil;const float PI=3.14159265,Re=6360e3,Ra=6420e3,g=.78,bM=9e-6;const vec3 bR=vec3(5.8e-6,13.5e-6,33.1e-6),oz=vec3(.65e-6,1.88e-6,.085e-6);
+/* 공기가 끝나는 데까지. 큰 수끼리 빼면 자리가 모자라 곱으로 바꾸어 뺀다 */ float reach(vec3 p,vec3 d){float b=dot(p,d),r=length(p),c=(r-Ra)*(r+Ra);return -b+sqrt(max(0.,b*b-c));}
+void main(){float el=max(.004,(u.y-.5)*PI),a=(u.x-.5)*2.*PI;vec3 o=vec3(0.,Re+600.,0.),d=vec3(cos(a)*cos(el),sin(el),sin(a)*cos(el)),R=vec3(0.),M=vec3(0.);float L=reach(o,d),mu=dot(d,sun),pr=3./(16.*PI)*(1.+mu*mu),pm=3./(8.*PI)*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5)),nr=0.,nm=0.,was=0.;
+ for(int k=0;k<20;k++){float e=float(k+1)/20.,t1=L*e*e,t=(was+t1)*.5,ds=t1-was;was=t1;vec3 p=o+d*t;float h=length(p)-Re,hr=exp(-h/8000.)*ds,hm=exp(-h/1200.)*ds;nr+=hr;nm+=hm;float l=reach(p,sun)/8.,lr=0.,lm=0.;for(int q=0;q<8;q++){float s=max(0.,length(p+sun*l*(float(q)+.5))-Re);lr+=exp(-s/8000.)*l;lm+=exp(-s/1200.)*l;}vec3 see=exp(-(bR*(nr+lr)+bM*1.1*(nm+lm)+oz*(nr+lr)));R+=see*hr;M+=see*hm;}
+ vec3 c=min(vec3(9.),20.*(R*bR*pr*1.25+M*bM*pm));/* 두꺼운 구름을 지난 빛은 여러 번 튀며 고루 섞여 빛깔을 잃는다 */ gl_FragColor=vec4(mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),veil),1.);}`;
+export class Dome {
+  /* wide: 하늘을 펼친 그림의 가로 칸 수 */
+  constructor(gl, sun, wide = 512) {
+    this.gl = gl; this.to = new T.WebGLRenderTarget(wide, wide / 2, { type: T.HalfFloatType, depthBuffer: false, wrapS: T.RepeatWrapping, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); this.to.texture.mapping = T.EquirectangularReflectionMapping; this.pm = null; this.env = null; this.eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.scene = new T.Scene(); this.was = new T.Vector3();
+    const q = this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: F, uniforms: { sun: { value: this.sun = sun }, veil: this.veil = { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false })); q.frustumCulled = false; this.scene.add(q);
   }
-  const H = T.DataUtils.toHalfFloat, D = new Uint16Array(W * Hh * 4), at = (x, y, c) => P[(Math.min(h - 1, Math.max(0, y)) * w + (x + w) % w) * 3 + c]; for (let j = 0; j < Hh; j++) for (let i = 0; i < W; i++) { const x = (i + .5) / 4 - .5, y = (j + .5) / 4 - .5, x0 = Math.floor(x), y0 = Math.floor(y), u = x - x0, v = y - y0, k = (j * W + i) * 4; for (let c = 0; c < 3; c++) D[k + c] = H((at(x0, y0, c) * (1 - u) + at(x0 + 1, y0, c) * u) * (1 - v) + (at(x0, y0 + 1, c) * (1 - u) + at(x0 + 1, y0 + 1, c) * u) * v); D[k + 3] = 15360; }
-  const t = new T.DataTexture(D, W, Hh, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.LinearSRGBColorSpace; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
+  get texture() { return this.to.texture; }
+  paint() { this.gl.setRenderTarget(this.to); this.gl.render(this.scene, this.eye); this.gl.setRenderTarget(null); }
+  /* 하늘과, 하늘이 비추는 빛. 해의 자리와 구름이 덮은 정도(veil)에만 달려 있어서 그대로면 할 일이 없다 */
+  draw(veil = 0) { if (this.env && this.was.equals(this.sun) && this.veil.value === veil) return false; this.was.copy(this.sun); this.veil.value = veil; this.paint(); this.env = (this.pm ||= new T.PMREMGenerator(this.gl)).fromEquirectangular(this.to.texture, this.env); return true; }
+  free() { this.to.dispose(); this.quad.geometry.dispose(); this.quad.material.dispose(); this.env?.dispose(); this.pm?.dispose(); }
+}
+/* 그 해의 하늘 한 장. 값을 읽을 수 있는 그림으로 준다 */
+export function atmosphere(gl, sun) {
+  const W = 1024, H = W / 2, d = new Dome(gl, sun, W), D = new Uint16Array(W * H * 4); d.paint(); gl.readRenderTargetPixels(d.to, 0, 0, W, H, D); d.free();
+  const t = new T.DataTexture(D, W, H, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.LinearSRGBColorSpace; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
 }

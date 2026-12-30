@@ -1,10 +1,12 @@
 /* 어느 자리, 어느 때의 바람. flow.js 가 푼 큰 흐름을 읽고, 칸보다 작은 소용돌이를 얹고, 땅에 가까울수록 느려지게 한다. 몸, 낙하산, 돌, 떠다니는 먼지가 모두 이 하나를 묻는다 */
-import { NX, NZ, A, B, C, SY, SZ, STEP, WAY, PLAIN, day, dice } from './flow.js';
+import { NX, NZ, A, B, C, SY, SZ, STEP, WAY, PLAIN, day, dice, stable } from './flow.js';
 const { min, max, floor, hypot, log, cos, sin, PI } = Math, clamp = (x, a, b) => min(b, max(a, x));
 /* 땅에 쓸려 느려지는 두께(m)와 땅의 거칠기(m) */ const SKIN = 30, GRIT = .1, EDDIES = 18;
+/* 고른 바람(dir: 불어오는 쪽, speed: 해발 3000m 에서의 세기, fall: 기온감률, heat: 햇볕)을 푸는 쪽이 쓰는 말로. 숨결과 돌아감은 씨앗에서 온다. low: 가장 낮은 땅 */
+export function gale(seed, { dir, speed, fall, heat }, low) { const h = (3000 - low) / 1000, a = dir * PI / 180; return { ...day(seed), to: Math.atan2(cos(a), -sin(a)) - .18 * (h - 1), speed: speed / h ** .16, calm: stable(fall), heat }; }
 export class Air {
-  constructor(ground, seed, box = PLAIN) {
-    this.g = ground; this.box = box; this.day = day(seed); this.t = 0; this.shots = new Map(); this.grow = 0;
+  constructor(ground, seed, box = PLAIN, D = day(seed)) {
+    this.g = ground; this.box = box; this.day = D; this.t = 0; this.shots = new Map(); this.grow = 0;
     /* 소용돌이: 여러 크기의 물결. 물결은 나아가는 쪽과 직각으로만 흔들려 공기를 모으거나 흩지 않는다. 클수록 세다(콜모고로프) */
     const r = dice(seed ^ 0x51f), E = Array.from({ length: EDDIES }, (_, i) => { const L = 14 * 11 ** (i / (EDDIES - 1)), k = 2 * PI / L, c = 2 * r() - 1, a = 2 * PI * r(), s = Math.sqrt(1 - c * c), n = [s * cos(a), c, s * sin(a)], h = [r() - .5, r() - .5, r() - .5], d = h[0] * n[0] + h[1] * n[1] + h[2] * n[2], p = h.map((x, j) => x - d * n[j]), l = hypot(...p); return { k: n.map(x => x * k), w: k * (.6 + .8 * r()), p: 2 * PI * r(), a: p.map(x => x / l * L ** (1 / 3)) }; }), all = Math.sqrt(E.reduce((s, e) => s + e.a[0] ** 2 + e.a[1] ** 2 + e.a[2] ** 2, 0) / 6); for (const e of E) e.a = e.a.map(x => x / all); this.eddies = E; const { to, speed } = this.day; this.drift = [speed * cos(to), speed * sin(to)];
     this.wind = (x, y, z) => this.at(x, y, z);

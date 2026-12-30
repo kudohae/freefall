@@ -1,13 +1,17 @@
 /* 해의 자리, 안개, 관문 */
 import * as T from 'three';
 const { max, min, floor, hypot, sin, cos, PI, sqrt, exp } = Math;
-/* 안개 색은 그쪽 하늘의 지평선 색이다. 해 쪽은 밝고 반대쪽은 푸르다. 만들어 둔 하늘에서 재서 굳힌다 */
+/* 안개 색은 그쪽 하늘의 지평선 색이다. 해 쪽은 밝고 반대쪽은 푸르다. 만들어 둔 하늘에서 잰다: 해와 이루는 각도의 cos 에 대한 이차식 셋(색마다)과 해가 있는 쪽.
+   모든 재질이 이 배열 하나를 함께 읽는다. 그래서 해가 바뀌어도 셰이더를 다시 만들지 않는다 */
+const HAZE = new Float32Array(12); for (const k in T.ShaderLib) if (T.ShaderLib[k].uniforms.fogColor) T.ShaderLib[k].uniforms.fogHaze = { value: HAZE };
+T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFar;\n#endif'; T.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFar=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif'; T.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nvarying vec3 vFar;uniform vec3 fogColor;uniform float fogDensity;uniform vec3 fogHaze[4];\n#endif';
+T.ShaderChunk.fog_fragment = `#ifdef USE_FOG\n{ float fd=length(vFar)*fogDensity,fc=dot(vFar.xz,fogHaze[3].xy)/max(1e-3,length(vFar.xz)); vec3 hz=max(vec3(0.),fogHaze[0]+fogHaze[1]*fc+fogHaze[2]*fc*fc);\n#ifdef TONE_MAPPING\n hz=toneMapping(hz);\n#endif\n hz=linearToOutputTexel(vec4(hz,1.)).rgb; gl_FragColor.rgb=mix(gl_FragColor.rgb,hz,1.-exp(-fd*fd)); }\n#endif`;
+/* 보통 날의 안개와, 시정(km)에서 나오는 안개. 시정은 물체의 또렷함이 2% 만 남는 거리다 */ export const THIN = 6.5e-5, mist = far => Math.sqrt(Math.log(50)) / (far * 1000);
 export function haze(tex, sun) {
   const d = tex.image.data, F = T.DataUtils.fromHalfFloat, A = [0, 1, 2].map(() => [0, 0, 0, 0, 0, 0, 0, 0]), L = hypot(sun.x, sun.z); for (let x = 0; x < 1024; x += 4) { const a = ((x + .5) / 1024 - .5) * 2 * PI, c = (cos(a) * sun.x + sin(a) * sun.z) / L; for (let k = 0; k < 3; k++) { let v = 0; for (let y = 258; y < 266; y++) v += F(d[(y * 1024 + x) * 4 + k]) / 8; const m = A[k]; m[0] += 1; m[1] += c; m[2] += c * c; m[3] += c ** 3; m[4] += c ** 4; m[5] += v; m[6] += v * c; m[7] += v * c * c; } }
-  const fit = A.map(([n, c1, c2, c3, c4, v0, v1, v2]) => new T.Vector3(v0, v1, v2).applyMatrix3(new T.Matrix3().set(n, c1, c2, c1, c2, c3, c2, c3, c4).invert())), V = k => `vec3(${fit.map(f => f.getComponent(k).toFixed(5)).join(',')})`;
-  T.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFar;\n#endif'; T.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFar=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n#endif'; T.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nvarying vec3 vFar;uniform vec3 fogColor;uniform float fogDensity;\n#endif';
-  T.ShaderChunk.fog_fragment = `#ifdef USE_FOG\n{ float fd=length(vFar)*fogDensity,fc=dot(vFar.xz,vec2(${(sun.x / L).toFixed(5)},${(sun.z / L).toFixed(5)}))/max(1e-3,length(vFar.xz)); vec3 hz=max(vec3(0.),${V(0)}+${V(1)}*fc+${V(2)}*fc*fc);\n#ifdef TONE_MAPPING\n hz=toneMapping(hz);\n#endif\n hz=linearToOutputTexel(vec4(hz,1.)).rgb; gl_FragColor.rgb=mix(gl_FragColor.rgb,hz,1.-exp(-fd*fd)); }\n#endif`; return new T.FogExp2(0xffffff, 6.5e-5);
+  A.forEach(([n, c1, c2, c3, c4, v0, v1, v2], i) => { const f = new T.Vector3(v0, v1, v2).applyMatrix3(new T.Matrix3().set(n, c1, c2, c1, c2, c3, c2, c3, c4).invert()); for (let k = 0; k < 3; k++) HAZE[k * 3 + i] = f.getComponent(k); }); HAZE[9] = sun.x / L; HAZE[10] = sun.z / L;
 }
+/* 하늘이 고루 비추는 빛의 세기. 눈이 밝기에 익는 정도를 잴 때 쓴다 */ export function glow(tex) { const { data: d, width: W, height: H } = tex.image, F = T.DataUtils.fromHalfFloat; let s = 0, n = 0; for (let y = H / 2 + 4; y < H; y += 12) { const w = cos(((y + .5) / H - .5) * PI); for (let x = 0; x < W; x += 16) { const k = (y * W + x) * 4; s += w * (.2126 * F(d[k]) + .7152 * F(d[k + 1]) + .0722 * F(d[k + 2])); n += w; } } return s / n; }
 export function sunDir(s) { const a = s.azimuth * PI / 180, e = s.elevation * PI / 180; return new T.Vector3(sin(a) * cos(e), sin(e), -cos(a) * cos(e)); }
 /* 관문: 기구 하나가 천으로 감은 고리를 매달고 있다 */
 export class Gates {
