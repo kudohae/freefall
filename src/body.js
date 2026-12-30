@@ -96,6 +96,7 @@ export function swing(f, g, dt, o) {
   o[0] = o[1] = o[2] = 0; for (let i = 0; i < 15; i++) { const j = i * 3, x = (f.a[j] + f.b[j]) / 2 - f.com[0], y = (f.a[j + 1] + f.b[j + 1]) / 2 - f.com[1], z = (f.a[j + 2] + f.b[j + 2]) / 2 - f.com[2], X = ((g.a[j] + g.b[j]) / 2 - g.com[0] - x) / dt, Y = ((g.a[j + 1] + g.b[j + 1]) / 2 - g.com[1] - y) / dt, Z = ((g.a[j + 2] + g.b[j + 2]) / 2 - g.com[2] - z) / dt, m = M[i]; o[0] += m * (y * Z - z * Y); o[1] += m * (z * X - x * Z); o[2] += m * (x * Y - y * X); } return o;
 }
 /* 온도, 습도, 고도에서 공기의 무게 */
-export const density = (y, temp = 12, hum = .6) => { const T = temp - .0065 * y, e = hum * 6.112 * Math.exp(17.67 * T / (T + 243.5)), p = 1013.25 * (1 - 2.2558e-5 * y) ** 5.2559; return (p - .378 * e) * 100 / (287.05 * (T + 273.15)); };
+/* 기압(hPa), 공기가 품을 수 있는 수증기의 압력(hPa), 축축한 공기의 밀도(kg/m³) */ export const press = y => 1013.25 * (1 - 2.2558e-5 * y) ** 5.2559, vapor = T => 6.112 * Math.exp(17.67 * T / (T + 243.5)), thick = (p, T, e) => (p - .378 * e) * 100 / (287.05 * (T + 273.15));
+export const density = (y, temp = 12, hum = .6) => { const T = temp - .0065 * y; return thick(press(y), T, hum * vapor(T)); };
 /* 활짝 폈을 때의 넓이: 왼팔, 오른팔, 다리 */
 for (const c of CUTS) { const f = frame(), q = new Float64Array(NQ), p = [0, 0, 0]; for (const k in LIMB) q.set(spread(k[1] === 'H' ? .8 : .85, 1, 0, LIMB[k], p), LIMB[k]); f.suit = 1; f.cut = c; pose(q, f); c.full = [...f.open]; }

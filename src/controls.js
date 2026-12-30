@@ -42,7 +42,7 @@ export class Controls {
   /* 화면 한 장마다. 좌우는 늘 시선이고, 위아래는 손발을 잡았으면 벌리기, 아니면 시선이다 */
   frame(p) {
     this.p = p;
-    const { I, look, held, glance } = this, { dx, dy } = this, peek = this.key.has('KeyX'); this.dx = this.dy = 0;
+    /* 태블릿을 든 동안 마우스는 태블릿의 것이다 */ if (this.on.hold?.(this.dx, this.dy, this.dw)) this.dx = this.dy = this.dw = 0; const { I, look, held, glance } = this, { dx, dy } = this, peek = this.key.has('KeyX'); this.dx = this.dy = 0;
     /* 휠: 잡은 팔다리의 팔꿈치와 무릎, 아무것도 안 잡았으면 허리 */ if (this.dw) { const n = this.dw; this.dw = 0; this.rolled = 1; for (const k of held.size ? held : ['waist']) { this.moved[k] += 4; if (k === 'waist') { this.bow(p, -n * BOW); continue; } const s = this.hold(p, k); s.far = clamp(s.far + n * FOLD, BENT, 1); } }
     if (this.busy) { this.on.drag(dx * this.speed, dy * this.speed); this.dx = this.dy = 0; } else if (this.self) { const s = this.self, q = s.push ||= [0, 0]; /* 눈은 정해진 자리에만 멈춘다. 조금 흔들린 것으로는 넘어가지 않고, 넘어가는 중에는 듣지 않는다 */ if (!s.moving) { q[0] += dx * this.speed; q[1] += dy * this.speed; if (Math.hypot(...q) >= FLICK) { this.on.turn?.(...q); s.push = [0, 0]; } } }
     else { if (held.has('waist')) this.wring(p, dx, dy); else if (peek) glance.yaw = clamp(glance.yaw - dx * TURN * this.speed, -PI, PI); else look.yaw = wrap(look.yaw - dx * TURN * this.speed); if (!held.size && peek) glance.pitch = clamp(look.pitch + glance.pitch - dy * TURN * this.speed, -1.54, 1.45) - look.pitch; else if (!held.size) look.pitch = clamp(look.pitch - dy * TURN * this.speed, -1.54, 1.45);

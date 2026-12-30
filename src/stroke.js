@@ -1,0 +1,3 @@
+/* 장면 위에 겹치는 흰 선. 밝은 하늘에서도 보이도록 같은 선을 옅고 넓게 먼저 깐다 */
+const NS = 'http://www.w3.org/2000/svg'; export const svg = (t, c) => { const e = document.createElementNS(NS, t); e.setAttribute('class', c); return e; }, put = (e, o) => { for (const k in o) if (e['_' + k] !== o[k]) e.setAttribute(k, e['_' + k] = o[k]); };
+export class Line { constructor(root, c = '') { this.under = svg('path', 'under ' + c); this.top = svg('path', c); root.append(this.under, this.top); } set(d, o = 1) { const a = d ? o.toFixed(2) : '0'; for (const e of [this.under, this.top]) put(e, d ? { d, opacity: a } : { opacity: a }); } }

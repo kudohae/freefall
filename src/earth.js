@@ -5,5 +5,5 @@ export function unfold(b, n) { const N = n * n, Q = new Uint16Array(N); for (let
 export function earth(b, { n, cell, base, step }, w) {
   const raw = unfold(b, n), near = new Float32Array(n * n); for (let k = 0; k < near.length; k++) near[k] = base + raw[k] * step;
   /* 자료가 끝난 뒤로는 끝자락의 높이가 이어진다 */ const m = 20, farN = n / m, far = new Float32Array(farN * farN); for (let j = 0; j < farN; j++) for (let i = 0; i < farN; i++) far[j * farN + i] = near[(j * m + m / 2) * n + i * m + m / 2]; const half = n * cell / 2;
-  return Object.assign(new Ground(near, far, { n, cell, farN, farCell: cell * m, farX: -half, farZ: -half }), { raw, base, step, id: w.id, name: w.name, spots: w.spots.map(([name, E, N, deg]) => ({ name, x: E - w.E, z: w.N - N, yaw: -deg * Math.PI / 180, line: LINES[w.id]?.[name] })) });
+  return Object.assign(new Ground(near, far, { n, cell, farN, farCell: cell * m, farX: -half, farZ: -half }), { raw, base, step, id: w.id, name: w.name, /* 좌표계 */ crs: w.crs, E: w.E, N: w.N, spots: w.spots.map(([name, E, N, deg]) => ({ name, x: E - w.E, z: w.N - N, yaw: -deg * Math.PI / 180, line: LINES[w.id]?.[name] })) });
 }

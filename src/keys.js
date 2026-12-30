@@ -21,6 +21,7 @@ export const KEYS = [
   { press: ['Z', '@L'], how: '누른 채 아래로', all: '지퍼와 끈 채우기' },
   { press: ['C'], how: '누르고 있기', all: '거리 재기' },
   { press: ['G'], all: '돌 떨어뜨리기' },
+  { press: ['T'], each: ['태블릿 보기', NONE, NONE] },
   { press: ['V'], all: '1인칭, 3인칭 전환' },
   { press: ['R'], all: '다시 시작' },
   { press: ['1', '8'], how: '1부터 8까지', all: '맵 안에서 출발점 옮기기' },

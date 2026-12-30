@@ -1,0 +1,17 @@
+/* 몸에 단 계기. 물리의 참값이 아니라 실제 장비가 재는 만큼만 안다 */
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { Kit, sky, HZ, LATE, SPAN } from '../src/gauge.js'; import { G } from '../src/body.js'; import { ROWS, fix } from '../src/gear.js'; import { KNOBS } from '../src/settings.js';
+const { abs, hypot, sin, cos, atan2, PI, sqrt } = Math, D = 180 / PI;
+const dice = (s = 1) => () => (s = s * 16807 % 2147483647) / 2147483647;
+/* way(t): 그때의 속도. each 는 한 장마다 */
+const run = (way, T, { fps = 60, open = 1, each, kit = new Kit(dice()) } = {}) => { let y = 1000; for (let i = 0; i <= T * fps; i++) { const t = i / fps, v = way(t); y += v[1] / fps; kit.step(i ? 1 / fps : 0, v, y, open); each?.(kit, t, v, y); } return kit; };
+const glide = () => [0, -18, -45];
+
+test('위성 수신기는 정해진 횟수만 재고 늦게 알려 준다', () => { let n = 0, was = null; run(t => [0, 0, -40 - 5 * t], 2, { each: k => { if (was !== null && k.fix.speed !== was) n++; was = k.fix.speed; } }); assert.ok(n > HZ * 1.5 && n <= HZ * 2 + 1, `${n}`); let late = 0; run(t => [0, 0, t < 1 ? 0 : -50], 2, { each: (k, t) => { if (!late && k.fix.speed > 25) late = t - 1; } }); assert.ok(late >= LATE - .02 && late < LATE + 2 / HZ, `${late}`); });
+test('하늘이 트이면 정확하고, 벽에 가리면 그만큼 흐려진다', () => { const err = open => { let s = 0, n = 0; run(glide, 60, { open, each: (k, t) => { if (t > 1) { s += (k.fix.speed - hypot(18, 45)) ** 2; n++; } } }); return sqrt(s / n); }; const a = err(1), b = err(.4); assert.ok(a > .02 && a < .3, `${a}`); assert.ok(b > a * 3 && b < 3, `${b}`); });
+test('진로 표식은 빠르게 도는 동안에도 몸이 가는 쪽을 놓치지 않는다', () => { let worst = 0, raw = 0; const w = 40 / D; run(t => [45 * sin(w * t), -15, -45 * cos(w * t)], 8, { each: (k, t, v) => { if (t < 1) return; const off = u => abs(atan2(u[0] * v[2] - u[2] * v[0], u[0] * v[0] + u[2] * v[2])) * D; worst = Math.max(worst, off(k.v)); raw = Math.max(raw, off(k.fix.v)); } }); assert.ok(worst < 1.5, `${worst}`); assert.ok(raw > 6, `${raw}`); });
+test('가속도계는 떠받쳐지면 1, 막 떨어지면 0, 당기면 그만큼을 읽는다', () => { assert.ok(abs(run(glide, 2).g - 1) < .06); assert.ok(run(t => [0, -G * t, 0], 1).g < .08); assert.ok(abs(run(t => [0, -80 + 2 * G * t, -40], 1).g - 3) < .1); });
+test('기록은 정해진 시간만큼만 남고, 화면이 빠르든 느리든 길이가 같다', () => { const a = run(glide, SPAN + 5, { fps: 144 }).log, b = run(glide, SPAN + 5, { fps: 30 }).log; for (const k of ['g', 'speed', 'angle']) { assert.equal(a[k].length, b[k].length); assert.ok(a[k].every(Number.isFinite)); } assert.ok(abs(a.angle.at(-1) - atan2(-18, 45) * D) < 2); });
+test('다시 서면 앞의 기록과 오차가 남지 않는다', () => { const k = run(glide, 5); k.reset(); assert.equal(k.log.g.length, 0); k.step(0, [0, 0, -10], 50, 1); assert.ok(abs(k.fix.speed - 10) < 1 && abs(k.fix.alt - 50) < 10); });
+test('들판에서는 하늘이 다 보이고 협곡 바닥에서는 조금만 보인다', () => { assert.ok(sky([0, 2, 0], () => 0) > .99); const gorge = (x) => abs(x) < 20 ? 0 : 400; assert.ok(sky([0, 2, 0], gorge) < .55); assert.ok(sky([0, 500, 0], gorge) > .99); });
+test('잴 수 있는 것은 장비에서, 없는 것은 설정에서 켜고 끈다', () => { const kit = ROWS.map(r => r.key), set = KNOBS.map(k => k.key); for (const k of ['mark', 'eye', 'rec']) { assert.ok(kit.includes(k), k); assert.ok(!set.includes(k)); } for (const k of ['aim', 'num', 'force', 'ahead', 'tunnel']) { assert.ok(set.includes(k), k); assert.ok(!kit.includes(k)); } for (const r of ROWS.filter(r => ['mark', 'eye', 'rec'].includes(r.key))) assert.deepEqual(r.all.map(a => a[1]).sort(), [0, 1]); assert.equal(fix({ eye: 1 }).eye, 1); assert.equal(fix({ eye: 7 }).eye, fix(null).eye); });

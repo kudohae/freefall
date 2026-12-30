@@ -1,7 +1,7 @@
 /* 낙하산. 몸과 줄로 이어진 또 하나의 물체다. "펴짐"이라는 상태는 없다. 천에 공기가 얼마나 들어찼는가(fill)만 있다.
    천에 힘을 주는 것은 바람, 줄, 중력, 땅뿐이고, 줄은 당기기만 한다. 몸은 오직 줄로만 천을 느낀다.
    천 좌표: x 오른쪽, y 위(몸에서 먼 쪽), z 뒤. 원점은 천 한가운데 */
-import { density } from './body.js'; import { spin, headingOf } from './flight.js';
+import { spin, headingOf } from './flight.js';
 const { hypot, sqrt, sin, cos, abs, atan2, min, max, exp, PI } = Math, clamp = (x, a, b) => min(b, max(a, x)), G = 9.81;
 /* 베이스점프용 사각 낙하산(약 235제곱피트): 폭, 앞뒤 길이, 줄 길이, 앞으로 숙여 단 각도 */
 export const SPAN = 6.8, CHORD = 3.2, ARC = 4, HALF = SPAN / 2 / ARC, N = 7; const RIG = .17, AREA = SPAN * CHORD / N, AR = SPAN / CHORD;
@@ -48,7 +48,7 @@ export class Chute {
   /* 부푼 만큼 옆으로 펼쳐진다 */
   get half() { return HALF * (.08 + .92 * this.fill); }
   step(h, b, wind, ground) {
-    const { x, v, R, w, F, T, brake: B } = this, k = this.fill, { chord, span, gulp } = this.g, m = this.g.cloth + this.g.inside * k, W = wind ? wind(x[0], x[1], x[2]) : [0, 0, 0], a = mulT(R, sub(W, v)), rho = density(max(0, x[1])), half = this.half, f = [0, 0, 0], t = [0, 0, 0], g = mulT(R, [0, -this.g.cloth * G, 0]);
+    const { x, v, R, w, F, T, brake: B } = this, k = this.fill, { chord, span, gulp } = this.g, m = this.g.cloth + this.g.inside * k, W = wind ? wind(x[0], x[1], x[2]) : [0, 0, 0], a = mulT(R, sub(W, v)), rho = b.sky(x[0], max(0, x[1]), x[2]), half = this.half, f = [0, 0, 0], t = [0, 0, 0], g = mulT(R, [0, -this.g.cloth * G, 0]);
     const push = (r, p) => { for (let i = 0; i < 3; i++) f[i] += p[i]; t[0] += r[1] * p[2] - r[2] * p[1]; t[1] += r[2] * p[0] - r[0] * p[2]; t[2] += r[0] * p[1] - r[1] * p[0]; };
     for (let i = 0; i < 3; i++) f[i] += g[i];
     if (this.taut) this.air(h, a, rho, push, wind && ((c) => { /* 넓은 천은 자리마다 다른 바람을 맞는다 */ const r = mul(R, c), q = wind(x[0] + r[0], x[1] + r[1], x[2] + r[2]); return mulT(R, sub(q, W)); }));

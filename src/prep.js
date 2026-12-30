@@ -4,7 +4,7 @@ import { density, G, pose, frame } from './body.js'; const { hypot, min, max, ab
 /* 돌 하나. 몸과 같은 중력과 바람 속을 떨어진다 */
 export class Rock {
   constructor(x, v) { this.x = [...x]; this.v = [...v]; this.y0 = x[1]; this.t = 0; this.hit = null; }
-  step(dt, ground, wind) { if (this.hit) return; const { x, v } = this, W = wind ? wind(x[0], x[1], x[2]) : [0, 0, 0], u = v.map((c, i) => c - W[i]), k = .5 * density(x[1]) * FACE * hypot(...u) / ROCK; for (let i = 0; i < 3; i++) v[i] -= (u[i] * k + (i === 1 ? G : 0)) * dt; const d = v.map(c => c * dt), h = ground.sweep(x, d), wet = x[1] + d[1] < 0; for (let i = 0; i < 3; i++) x[i] += d[i] * (h >= 0 ? h : 1); this.t += dt; if (h >= 0 || wet) this.hit = { t: this.t, wet, drop: this.y0 - x[1] }; }
+  step(dt, ground, wind, sky = (x, y) => density(y)) { if (this.hit) return; const { x, v } = this, W = wind ? wind(x[0], x[1], x[2]) : [0, 0, 0], u = v.map((c, i) => c - W[i]), k = .5 * sky(...x) * FACE * hypot(...u) / ROCK; for (let i = 0; i < 3; i++) v[i] -= (u[i] * k + (i === 1 ? G : 0)) * dt; const d = v.map(c => c * dt), h = ground.sweep(x, d), wet = x[1] + d[1] < 0; for (let i = 0; i < 3; i++) x[i] += d[i] * (h >= 0 ? h : 1); this.t += dt; if (h >= 0 || wet) this.hit = { t: this.t, wet, drop: this.y0 - x[1] }; }
 }
 /* 뛰는 사람들이 쓰는 셈: 떨어진 시간의 제곱 × 9.8 ÷ 2. 공기를 셈하지 않아 높을수록 조금 크게 나온다 */ export const guess = t => 9.8 * t * t / 2;
 /* 거리계: 보는 쪽으로 가장 먼저 닿는 곳. ratio 는 거기 닿는 데 필요한 활공비 */

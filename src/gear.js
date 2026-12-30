@@ -13,8 +13,11 @@ export const ROWS = [
   { key: 'pilot', name: '보조낙하산', all: [[32, 32, '지름 32인치. 아주 빠를 때 쓴다.'], [36, 36, '36인치. 윙슈트에 흔히 쓰는 크기.'], [38, 38, '38인치. 두루 쓴다.'], [42, 42, '42인치. 낮은 곳에서 곧바로 펼 때. 빠를 때 쓰면 크게 채인다.']] },
   { key: 'mesh', name: '그물', all: [['큰 눈', .8, '줄을 모으는 그물의 눈이 크다. 빨리 펴진다.'], ['작은 눈', 1.2, '그물의 눈이 작다. 천천히 펴져 덜 채인다.']] },
   { key: 'tone', name: '안내음', all: TONES.map((t, i) => [t.name, i, i ? '값을 음높이로 들려준다. 값이 클수록 높고, 바뀔수록 잦다.' : '장비 음성을 끈다.']) },
+  { key: 'mark', name: '진로 표식', all: [['끄기', 0, '진로 표식을 끈다.'], ['켜기', 1, '몸이 실제로 가는 쪽과 그 각도를 고글에 비춘다.']] },
+  { key: 'eye', name: '고글 화면', all: [['끄기', 0, '고글 화면을 끈다.'], ['켜기', 1, '위성으로 잰 속도, 활공비, 고도. 조금 늦고, 벽에 가리면 흐려진다.']] },
+  { key: 'rec', name: '기록계', all: [['끄기', 0, '기록계를 끈다.'], ['켜기', 1, '힘, 속도, 각도를 선으로 그린다.']] },
   { key: 'cam', name: '카메라', all: [['없음', 0, '헬멧에 아무것도 달지 않는다.'], ['헬멧 위', 1, '유튜브 스타가 되어 볼까.']] },
   { key: 'prep', name: '준비', all: [['절벽에서', 1, '지퍼와 끈이 풀린 채 절벽에 선다. 뛰기 전 잊지 말자.'], ['마치고', 0, '끈과 지퍼를 다 채운 채로 시작.']] }
 ];
-const BASE = { suit: 2, size: 235, pilot: 36, mesh: .8, tone: 0, cam: 1, prep: 1 };
+const BASE = { suit: 2, size: 235, pilot: 36, mesh: .8, tone: 0, mark: 1, eye: 0, rec: 0, cam: 1, prep: 1 };
 /* 저장된 것을 읽는다. 목록에 없는 값은 처음 값으로 */ export function fix(o) { const g = { ...BASE }; for (const r of ROWS) if (r.all.some(a => a[1] === o?.[r.key])) g[r.key] = o[r.key]; const c = setOf(0); for (const k in c) { const n = o?.color?.[k]; if (Number.isInteger(n) && CLOTHS[n]) c[k] = n; } g.color = c; return g; }
