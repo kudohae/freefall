@@ -49,8 +49,8 @@ export const STEPS = [
   { part: GEAR, say: '다시 앞 보기', why: '이제 뛰어도 된다.', icons: ['Z'], self: true, see: w => ({ ok: !w.self }) },
   { part: '윙슈트', say: '화살표를 향해 달리기', why: '할 수 있다!', on: 'floor', keys: ['W', 'Shift'], at: EDGE, open: true, see: w => ({ lit: [w.key.has('KeyW'), shift(w)], ok: w.air > .8 }) },
   { part: '윙슈트', say: '바라보는 방향으로 날기', why: '바라보는 방향으로 몸이 자연스레 기운다.', on: 'head', icons: ['@'], keys: ['마우스'], at: SKY, floor: 220, see: (w, s) => { if (w.f.fly < .4) return { lit: [false] }; s.was ??= w.f.course; return { lit: [abs(turn(w.f.course, s.was)) > .4] }; } },
-  { part: '윙슈트', say: '고개 숙이기', on: 'head', why: '바람을 덜 안아서 가파르게 떨어진다.', keys: ['W'], at: SKY, floor: 220, see: (w, s) => { const c = since(w, s, w.key.has('KeyW')); return { lit: [!!c && c.t > 1.5 && c.v > 6], note: tell(c) }; } },
-  { part: '윙슈트', say: '고개 들기', on: 'head', why: '바람을 더 받는다. 윙슈트 활강은 바람이 전부다.', keys: ['S'], at: SKY, floor: 220, see: (w, s) => { const c = since(w, s, w.key.has('KeyS')); return { lit: [!!c && c.t > 1.5 && (c.d < -5 || c.v < -4)], note: tell(c) }; } },
+  { part: '윙슈트', say: '고개 숙이기', on: 'head', icons: ['@↓'], why: '바람을 덜 안아서 가파르게 떨어진다.', keys: ['마우스'], at: SKY, floor: 220, see: (w, s) => { const c = since(w, s, w.tilt < -.5); return { lit: [!!c && c.t > 1.5 && c.v > 6], note: tell(c) }; } },
+  { part: '윙슈트', say: '고개 들기', on: 'head', icons: ['@↑'], why: '바람을 더 받는다. 윙슈트 활강은 바람이 전부다.', keys: ['마우스'], at: SKY, floor: 220, see: (w, s) => { const c = since(w, s, w.tilt > -.15); return { lit: [!!c && c.t > 1.5 && (c.d < -5 || c.v < -4)], note: tell(c) }; } },
   fold('LH'), unfold('LH'), fold('RH'), unfold('RH'),
   { part: '윙슈트', say: '팔다리 모으기', on: 'chest', why: '짧게 누르면 팔다리를 모은다. 떨어지는 나무토막이나 마찬가지.', keys: ['Shift'], at: SKY, floor: 220, see: w => ({ lit: [w.I.small > 0 && wings(w) < .35] }) },
   { part: '윙슈트', say: '팔다리 펴기', on: 'chest', why: '반대로 팔다리를 최대한 편다.', keys: ['Space'], at: SKY, floor: 220, see: w => ({ lit: [w.I.big > 0 && wings(w) > .6] }) },
@@ -81,7 +81,7 @@ export class Lesson {
   /* 배우기에 높이가 모자라는가 */ get sunk() { return this.high < (this.step.floor || -1e9); }
   /* 물리 한 걸음마다. 넘어갔으면 참 */
   tick(p, con, ground) {
-    const { f } = p, w = { f, on: p.on, air: p.air, I: con.I, key: con.key, eased: con.eased, look: con.look.yaw, glance: con.glance, self: con.self }, was = this.i; this.t += DT; /* 몸을 봐야 하는데 앞을 보고 있는가 */ this.away = !!this.step.look && !con.self; /* 상자 안에서는 다치지 않는다 */ p.limit = this.boxed ? Infinity : HURT;
+    const { f } = p, w = { f, on: p.on, air: p.air, I: con.I, key: con.key, eased: con.eased, look: con.look.yaw, /* 보는 각도. 위가 + */ tilt: con.look.pitch, glance: con.glance, self: con.self }, was = this.i; this.t += DT; /* 몸을 봐야 하는데 앞을 보고 있는가 */ this.away = !!this.step.look && !con.self; /* 상자 안에서는 다치지 않는다 */ p.limit = this.boxed ? Infinity : HURT;
     /* 낙하산이 먼저 나왔으면 따라간다 */ if (this.i > JUMP && this.i < CHUTE && f.chute.out) this.go(CHUTE);
     this.high = f.x[1] - 1 - ground.height(f.x[0], f.x[2], f.x[1]); const { see, end, bars = [], free } = this.step, got = see?.(w, this.s) || {}; this.note = got.note || null;
     got.lit?.forEach((x, k) => { if (x) this.lit[k] = true; }); this.ok = got.ok ?? true;

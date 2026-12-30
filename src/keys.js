@@ -2,8 +2,8 @@
 import { inline } from './coach.js';
 export const WHERE = ['공통', '걷는 중', '윙슈트', '낙하산']; const NONE = '기능 없음';
 export const KEYS = [
-  { press: ['@'], how: '이동', each: ['방향 전환', '방향 전환', '시점 이동'] },
-  { press: ['W', 'A', 'S', 'D'], each: ['기본 이동', '고개 숙이거나 들기(W, S)', NONE] },
+  { press: ['@'], how: '이동', each: ['방향 전환', '방향 전환, 고개 숙이고 들기', '시점 이동'] },
+  { press: ['W', 'A', 'S', 'D'], each: ['기본 이동', NONE, NONE] },
   { press: ['Space'], each: ['점프', '팔다리 최대한 펴기', NONE] },
   { press: ['Shift'], each: ['달리기', '팔다리 최대한 모으기', NONE] },
   { press: ['F'], each: ['낙하산 끊기, 새로 개기', '낙하산 펴기', '낙하산 끊기'] },

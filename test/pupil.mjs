@@ -24,7 +24,7 @@ export const course = suit => {
   learn(S, () => { for (const b of undone(p.f.belt, suit)) { assert.ok(L.boxed); c.I.task = { ...b, want: 1 }; S.go(2, () => p.f.belt[b.key][b.i] === 1); c.I.task = null; } }, 3); assert.equal(undone(p.f.belt, suit).length, 0); assert.ok(L.boxed);
   learn(S, () => { c.self = null; }, 2); assert.ok(!L.boxed && p.on); S.go(1); c.face(Math.PI, -.3);
   learn(S, () => { c.key.add('KeyW'); c.key.add('ShiftLeft'); });
-  learn(S, () => { c.look.yaw += .9; }); learn(S, () => c.key.add('KeyW')); learn(S, () => c.key.add('KeyS'));
+  learn(S, () => { c.look.yaw += .9; }); learn(S, () => { c.look.pitch = -.9; }); learn(S, () => { c.look.pitch = 0; }); c.look.pitch = -.13;
   for (const k of ['LH', 'RH']) { learn(S, () => { c.grab(k); c.dy = 200; }); learn(S, () => { c.drop(k); tap(S, k); }); }
   learn(S, () => c.strike('ShiftLeft')); learn(S, () => c.strike('Space')); learn(S, () => { c.key.add('KeyX'); c.dx = 300; });
   assert.ok(S.up <= 2, `다시 올라온 횟수 ${S.up}: ${S.log}`); tap(S, 'waist');

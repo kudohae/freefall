@@ -3,8 +3,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Flight, DT, idle } from '../src/flight.js'; import { Player } from '../src/player.js'; import { HOME } from '../src/ground.js'; import { CUTS, corners, corner } from '../src/wing.js'; import { pose, air, frame, spread, LIMB, NQ } from '../src/body.js'; import { ground } from './load.mjs';
 const { hypot, sin, cos } = Math, g = ground();
-/* 절벽에서 달려 뛰고, 발이 떨어진 뒤에는 keys 만 누른다 */
-function leap(n, keys, H = 200) { const p = new Player(g).wear(n).stand(HOME.x, HOME.z, .393), I = { ...idle(), yaw: .393, pitch: -.3, fwd: 1, small: 1 }; p.f.belt.zip.fill(1); let o; for (let i = 0; i < 40 / DT && !p.over; i++) { const { x, v } = p.f; if (!o && !p.on && p.air > .25) { o = [x[0] - v[0] * p.air, x[1] + 4.9 * p.air ** 2, x[2] - v[2] * p.air]; I.fwd = I.small = 0; Object.assign(I, keys); } if (o && o[1] - x[1] >= H) return hypot(x[0] - o[0], x[2] - o[2]); p.step(I); } return 0; }
+/* 절벽에서 달려 뛰고, 발이 떨어진 뒤에는 앞을 보며 keys 만 누른다 */
+function leap(n, keys, H = 200) { const p = new Player(g).wear(n).stand(HOME.x, HOME.z, .393), I = { ...idle(), yaw: .393, pitch: -.3, fwd: 1, small: 1 }; p.f.belt.zip.fill(1); let o; for (let i = 0; i < 40 / DT && !p.over; i++) { const { x, v } = p.f; if (!o && !p.on && p.air > .25) { o = [x[0] - v[0] * p.air, x[1] + 4.9 * p.air ** 2, x[2] - v[2] * p.air]; I.fwd = I.small = I.pitch = 0; Object.assign(I, keys); } if (o && o[1] - x[1] >= H) return hypot(x[0] - o[0], x[2] - o[2]); p.step(I); } return 0; }
 for (let n = 1; n <= 3; n++) test(`${CUTS[n - 1].name}: 아무 키도 안 눌러도 실제 옷만큼 날기 시작한다`, () => { const d = leap(n, {}); assert.ok(d > 157 && d < 250, `앞으로 ${d}`); });
 for (let n = 2; n <= 3; n++) test(`${CUTS[n - 1].name}: 활짝 펴면 요즘 옷의 출발이 나온다`, () => { const d = leap(n, { big: 1 }); assert.ok(d > 200 && d < 250, `앞으로 ${d}`); });
 /* 활짝 편 몸과 천을 내려다본 넓이와 폭 */
@@ -14,8 +14,9 @@ function outline(c) {
   return { area: n * s * s, slim: (r - l + s) ** 2 / (n * s * s) };
 }
 test('옷의 폭과 길이가 실제 옷의 비율이다. 이름대로 점점 넓다', () => { const [a, b, c] = CUTS.map(outline); /* 실제 옷에서 폭²÷넓이는 1.05~1.5다. 우리 천은 팔의 한가운데서 시작해, 팔 앞으로 부푼 몫만큼 조금 홀쭉하게 나온다 */ assert.ok(a.slim < 1.95 && b.slim < 1.72 && c.slim < 1.6 && c.slim > 1.05, `비 ${a.slim} ${b.slim} ${c.slim}`); assert.ok(a.area < b.area - .1 && b.area < c.area - .1, `넓이 ${a.area} ${b.area} ${c.area}`); });
-test('몸은 앞으로 가장 세게 밀어 주는 각도를 스스로 찾는다. 가파를수록 크게 세운다', () => {
-  const f = new Flight().wear(2), q = new Float64Array(NQ), o = [0, 0, 0]; for (const k in LIMB) q.set(spread(k[1] === 'H' ? .72 : .62, 1, 0, LIMB[k], o), LIMB[k]); for (const x of [f.f0, f.f2]) { x.suit = x.puff = 1; x.cut = CUTS[1]; x.zip = [1, 1]; } let was = 9;
-  for (const steep of [1.3, .9, .6, .4]) { const V = 40; f.u = [0, -V, 0]; f.path = -steep; let a; for (let i = 0; i < 200; i++) a = f.seek(q); const push = a => { pose(q, f.f0); air(f.f0, [0, -cos(a) * V, sin(a) * V], [0, 0, 0], f.rho); const [, y, z] = f.f0.F, L = z * cos(a) + y * sin(a), d = z * sin(a) - y * cos(a); return L * sin(steep) - d * cos(steep); }; let best = 0; for (let b = .02; b < 1.1; b += .01) if (push(b) > push(best)) best = b; assert.ok(Math.abs(a - best) < .03 && a < was, `길 ${steep} 찾은 ${a} 맞는 ${best}`); was = a; }
+test('몸은 가장 크게 떠받치는 각도를 스스로 알고, 팔다리가 버티는 만큼만 세운다', () => {
+  const f = new Flight().wear(2), q = new Float64Array(NQ), o = [0, 0, 0]; for (const k in LIMB) q.set(spread(k[1] === 'H' ? .72 : .62, 1, 0, LIMB[k], o), LIMB[k]); for (const x of [f.f0, f.f2]) { x.suit = x.puff = 1; x.cut = CUTS[1]; x.zip = [1, 1]; }
+  const lift = (a, V) => { pose(q, f.f0); air(f.f0, [0, -cos(a) * V, sin(a) * V], [0, 0, 0], f.rho); const [, y, z] = f.f0.F; return z * cos(a) + y * sin(a); }, seek = V => { f.u = [0, -V, 0]; let a; for (let i = 0; i < 300; i++) a = f.seek(q); return [f.best, f.bear]; };
+  let best = 0; for (let b = .02; b < 1.1; b += .01) if (lift(b, 30) > lift(best, 30)) best = b; const [a, slow] = seek(30), [, fast] = seek(80); assert.ok(Math.abs(a - best) < .04, `찾은 ${a} 맞는 ${best}`); assert.ok(slow > a * .95 && fast < slow * .7 && fast > .05, `느릴 때 ${slow} 빠를 때 ${fast}`);
 });
 test('같은 빠르기라도 천이 넓은 몸은 바람을 더 세게 느낀다', () => { const at = n => { const f = new Flight().wear(n).set({ v: [0, -20, 0], x: [0, 1500, 0] }); f.step(idle()); return f.feel; }; assert.ok(at(1) > at(0) + .2, `맨몸 ${at(0)} 윙슈트 ${at(1)}`); });
