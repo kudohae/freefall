@@ -1,0 +1,13 @@
+/* 출발점 깃발. 어느 맵이든 출발점(spots)마다 하나씩 선다. 알리는 표시라서 부딪히지 않는다 */
+import * as T from 'three';
+const { sin, cos, abs, max, hypot, atan2 } = Math, TALL = 2.8, FAR = 60;
+/* 꽂을 자리: 옆과 뒤 3.5m 둘레에서 선 땅과 높이가 가장 비슷한 곳 */
+export function post(g, s) { const y = g.height(s.x, s.z, s.y); let best = null; for (const a of [-1.2, 1.2, -1.6, 1.6, -2.1, 2.1, -2.6, 2.6]) { const x = s.x - sin(s.yaw + a) * 3.5, z = s.z - cos(s.yaw + a) * 3.5, h = g.height(x, z, s.y), d = abs(h - y); if (!best || d < best.d - .2) best = { d, at: [x, h, z] }; } return best.at; }
+/* 이만큼 멀어지면 그 뒤로는 보이는 크기가 그대로다 */ export const grow = d => max(1, d / FAR);
+export function flags(g) {
+  const root = new T.Group(), red = new T.MeshBasicMaterial({ color: 0xff1a0d, side: T.DoubleSide, fog: false }), white = new T.MeshBasicMaterial({ color: 0xf2f2f2, fog: false });
+  /* 끝이 제비 꼬리로 갈라진 천 */ const cloth = new T.ShapeGeometry(new T.Shape([[0, 0], [1.6, 0], [1.25, .48], [1.6, .96], [0, .96]].map(p => new T.Vector2(...p)))).translate(0, TALL - .96, 0), pole = new T.CylinderGeometry(.03, .03, TALL + 1, 8).translate(0, TALL / 2 - .5, 0);
+  const all = g.spots.map(s => { const f = new T.Group(); f.add(new T.Mesh(pole, white), new T.Mesh(cloth, red)); f.position.set(...post(g, s)); root.add(f); return f; });
+  /* 천은 늘 보는 쪽으로 넓은 면을 돌린다 */ const update = ({ position: e }) => { for (const f of all) { const p = f.position, dx = e.x - p.x, dz = e.z - p.z; f.rotation.y = atan2(dx, dz); f.scale.setScalar(grow(hypot(dx, e.y - p.y, dz))); } };
+  return { root, update, free() { for (const x of [red, white, cloth, pole]) x.dispose(); } };
+}
