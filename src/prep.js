@@ -40,10 +40,10 @@ const AWAY = .6; export function beside(list, o, dx, dy) {
 export const pulled = (b, want, dy) => clamp(want + dy / 200, min(want, b.from), 1);
 /* 버튼을 놓으면 당기던 쪽으로 손이 마저 한다. was: 쥘 때의 자리 */ export const finish = (b, was, want) => abs(want - was) < .03 ? was : want > was ? 1 : b.from;
 
-/* 비행 안내음. 재는 값의 처음과 끝이 220Hz 와 1760Hz(세 옥타브)에 놓이고, 값이 빠르게 바뀔수록 자주 울린다(1초에 한 번에서 다섯 번). 초속 10m 보다 천천히 떨어지면 조용하다 */
-export const TONES = [{ name: '끔' }, { name: '활공비', of: v => hypot(v[0], v[2]) / max(.1, -v[1]), from: 0, to: 3, swing: .5 }, { name: '앞으로 속력', of: v => hypot(v[0], v[2]) * 3.6, from: 0, to: 300, swing: 40 }, { name: '아래로 속력', of: v => -v[1] * 3.6, from: 30, to: 200, swing: 30 }];
+/* 비행 안내음. 재는 값의 처음과 끝이 220Hz 와 1760Hz(세 옥타브)에 놓이고, 값이 빠르게 바뀔수록 자주 울린다(1초에 한 번에서 다섯 번). 무엇을 어느 범위에서 들을지, 얼마나 느리면 조용할지는 장비에서 고른다 */
+export const TONES = [{ name: '끔' }, { name: '활공비', of: v => hypot(v[0], v[2]) / max(.1, -v[1]), from: 0, to: 3, swing: .5 }, { name: '전진 속력', of: v => hypot(v[0], v[2]) * 3.6, from: 0, to: 300, swing: 40 }, { name: '하강 속력', of: v => -v[1] * 3.6, from: 30, to: 200, swing: 30 }, { name: '전체 속력', of: v => hypot(...v) * 3.6, from: 50, to: 300, swing: 40 }];
 export class Tone {
-  constructor() { this.mode = 0; this.reset(); } reset() { this.phase = 0; this.was = null; this.turn = 0; }
+  /* mode: 무엇을 듣는가, range: 가장 낮은 음과 높은 음이 날 값(없으면 처음 값), quiet: 이보다 느리게(km/h) 떨어지면 조용하다 */ constructor() { this.mode = 0; this.range = null; this.quiet = 36; this.reset(); } reset() { this.phase = 0; this.was = null; this.turn = 0; }
   /* 울릴 때가 되면 음높이(Hz)를, 아니면 0을 준다 */
-  step(dt, v) { const m = TONES[this.mode]; if (!m.of || -v[1] < 10) { this.reset(); return 0; } const x = m.of(v), d = this.was === null ? 0 : (x - this.was) / dt; this.was = x; this.turn += (abs(d) - this.turn) * (1 - exp(-dt / .3)); this.phase += dt * (1 + 4 * clamp(this.turn / m.swing, 0, 1)); if (this.phase < 1) return 0; this.phase %= 1; return 220 * 2 ** (3 * clamp((x - m.from) / (m.to - m.from), 0, 1)); }
+  step(dt, v) { const m = TONES[this.mode]; if (!m.of || -v[1] * 3.6 < this.quiet) { this.reset(); return 0; } const x = m.of(v), [lo, hi] = this.range || [m.from, m.to], swing = m.swing * (hi - lo) / (m.to - m.from), d = this.was === null ? 0 : (x - this.was) / dt; this.was = x; this.turn += (abs(d) - this.turn) * (1 - exp(-dt / .3)); this.phase += dt * (1 + 4 * clamp(this.turn / swing, 0, 1)); if (this.phase < 1) return 0; this.phase %= 1; return 220 * 2 ** (3 * clamp((x - lo) / (hi - lo), 0, 1)); }
 }

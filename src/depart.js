@@ -14,7 +14,7 @@ export class Depart extends Brief {
   constructor(root, o) {
     super(root, o); this.o = o; this.vault = o.vault; this.own = o.store.get('own', {}); this.stage = root.dataset.stage = 'place'; this.board = 'mine'; this.sort = 'when'; this.high = false; this.open1 = this.flown = this.peek = null; /* 닉네임을 묻고 있는 비행, 올리고 있는 비행 */ this.naming = this.sending = null;
     this.stages = document.querySelector('#stages'); for (const b of this.stages.children) b.onclick = () => this.turn(b.value); document.querySelector('#leap').onclick = () => { this.turn('place'); this.jump(); };
-    this.chart = new Chart(this.$('.chart'), this.$('canvas'), { breathe: () => o.air(this.land, this.plan), hour: () => this.plan.now, plan: () => this.plan, change: () => this.change(), done: s => this.place(s), quit: () => this.shut() }); this.turn('place', true); this.vault.ready.then(() => { if (this.land) this.relay(); });
+    this.chart = new Chart(this.$('.chart'), this.$('canvas'), { breathe: draft => o.air(this.land, this.plan, draft), hour: () => this.plan.now, plan: () => this.plan, change: () => this.change(), done: s => this.place(s), quit: () => this.shut() }); this.turn('place', true); this.vault.ready.then(() => { if (this.land) this.relay(); });
   }
   /* ── 장 ── */
   turn(to, quiet) { for (const b of this.stages.children) press(b, b.value === to); if (to === 'gear') { document.documentElement.dataset.out = ''; this.o.show('gear'); return; } this.stage = this.root.dataset.stage = to; /* 장소에서는 오른쪽 글이 넓은 만큼 산을 더 왼쪽에 둔다 */ this.aside = to === 'place' ? .125 : .05; if (to !== 'place') this.see1(null); if (quiet) return; if (document.body.className !== 'brief') this.o.show('brief'); else if (this.land) this.words(); }

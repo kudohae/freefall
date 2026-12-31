@@ -1,6 +1,6 @@
 /* 몸에 단 계기. 물리의 참값이 아니라 실제 장비가 재는 만큼만 안다 */
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Kit, sky, HZ, LATE, SPAN } from '../src/gauge.js'; import { G } from '../src/body.js'; import { ROWS, fix } from '../src/gear.js'; import { KNOBS } from '../src/settings.js';
+import { Kit, sky, HZ, LATE, SPAN } from '../src/gauge.js'; import { G } from '../src/body.js'; import { ROWS, fix } from '../src/gear.js'; import { FIRST } from '../src/instruments.js'; import { KNOBS } from '../src/settings.js';
 const { abs, hypot, sin, cos, atan2, PI, sqrt } = Math, D = 180 / PI;
 const dice = (s = 1) => () => (s = s * 16807 % 2147483647) / 2147483647;
 /* way(t): 그때의 속도. each 는 한 장마다 */
@@ -14,4 +14,4 @@ test('가속도계는 떠받쳐지면 1, 막 떨어지면 0, 당기면 그만큼
 test('기록은 정해진 시간만큼만 남고, 화면이 빠르든 느리든 길이가 같다', () => { const a = run(glide, SPAN + 5, { fps: 144 }).log, b = run(glide, SPAN + 5, { fps: 30 }).log; for (const k of ['g', 'speed', 'angle']) { assert.equal(a[k].length, b[k].length); assert.ok(a[k].every(Number.isFinite)); } assert.ok(abs(a.angle.at(-1) - atan2(-18, 45) * D) < 2); });
 test('다시 서면 앞의 기록과 오차가 남지 않는다', () => { const k = run(glide, 5); k.reset(); assert.equal(k.log.g.length, 0); k.step(0, [0, 0, -10], 50, 1); assert.ok(abs(k.fix.speed - 10) < 1 && abs(k.fix.alt - 50) < 10); });
 test('들판에서는 하늘이 다 보이고 협곡 바닥에서는 조금만 보인다', () => { assert.ok(sky([0, 2, 0], () => 0) > .99); const gorge = (x) => abs(x) < 20 ? 0 : 400; assert.ok(sky([0, 2, 0], gorge) < .55); assert.ok(sky([0, 500, 0], gorge) > .99); });
-test('잴 수 있는 것은 장비에서, 없는 것은 설정에서 켜고 끈다', () => { const kit = ROWS.map(r => r.key), set = KNOBS.map(k => k.key); for (const k of ['mark', 'eye', 'rec']) { assert.ok(kit.includes(k), k); assert.ok(!set.includes(k)); } for (const k of ['aim', 'num', 'force', 'ahead', 'tunnel']) { assert.ok(set.includes(k), k); assert.ok(!kit.includes(k)); } for (const r of ROWS.filter(r => ['mark', 'eye', 'rec'].includes(r.key))) assert.deepEqual(r.all.map(a => a[1]).sort(), [0, 1]); assert.equal(fix({ eye: 1 }).eye, 1); assert.equal(fix({ eye: 7 }).eye, fix(null).eye); });
+test('잴 수 있는 것은 장비에서, 없는 것은 설정에서 켜고 끈다', () => { const kit = Object.keys(FIRST), set = KNOBS.map(k => k.key); for (const k of ['eye', 'tone', 'wrist', 'alarm', 'rec']) { assert.ok(kit.includes(k), k); assert.ok(!set.includes(k)); } for (const k of ['aim', 'num', 'force', 'ahead', 'tunnel']) { assert.ok(set.includes(k), k); assert.ok(!kit.includes(k)); } for (const r of ROWS) assert.equal(fix({ [r.key]: 'x' })[r.key], fix(null)[r.key]); });

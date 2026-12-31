@@ -1,5 +1,5 @@
 /* 넓은 땅을 그린다. 부딪히는 땅과 같은 높이를 그림카드에 올려 두고, 가까우면 자료 그대로, 멀수록 성기게 조각을 고른다. 칠이 있는 맵(paint.js)은 칠하고, 없는 맵은 시험장처럼 회색 바탕에 2m, 10m 눈금이 있다 */
-import * as T from 'three'; import { SKIN, paint } from './paint.js'; const { max, min, hypot } = Math, S = 64, ROOT = 5, NEAR = 1.4;
+import { lit } from './lase.js'; import * as T from 'three'; import { SKIN, paint } from './paint.js'; const { max, min, hypot } = Math, S = 64, ROOT = 5, NEAR = 1.4;
 export function relief(g, photo) {
   const { n, raw, cell, base, step, half } = g, tex = new T.DataTexture(raw, n, n, T.RedIntegerFormat, T.UnsignedShortType); tex.internalFormat = 'R16UI'; tex.unpackAlignment = 2; tex.needsUpdate = true;
   /* 조각마다 가장 낮은 곳과 높은 곳. 한 단계 위는 아래 넷을 합친 것이다 */ const L = []; { const m = Math.ceil(n / S), lo = new Uint16Array(m * m).fill(65535), hi = new Uint16Array(m * m); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (j / S | 0) * m + (i / S | 0), v = raw[j * n + i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } L.push({ m, lo, hi }); for (let l = 1; l <= ROOT; l++) { const a = L[l - 1], m = Math.ceil(a.m / 2), lo = new Uint16Array(m * m).fill(65535), hi = new Uint16Array(m * m); for (let j = 0; j < a.m; j++) for (let i = 0; i < a.m; i++) { const k = (j >> 1) * m + (i >> 1), q = j * a.m + i; lo[k] = min(lo[k], a.lo[q]); hi[k] = max(hi[k], a.hi[q]); } L.push({ m, lo, hi }); } }
@@ -10,7 +10,7 @@ export function relief(g, photo) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 spot;varying vec3 vW,vUp;uniform highp usampler2D tall;float tallAt(ivec2 c){return ${base.toFixed(4)}+${step.toFixed(6)}*float(texelFetch(tall,clamp(c,ivec2(0),ivec2(${n - 1})),0).r);}`)
       .replace('#include <beginnormal_vertex>', `ivec2 c=min(ivec2(spot.xy+position.xz*spot.z),ivec2(${n - 1}));int e=int(max(1.,spot.z));vec3 objectNormal=normalize(vec3(tallAt(c-ivec2(e,0))-tallAt(c+ivec2(e,0)),2.*float(e)*${cell.toFixed(4)},tallAt(c-ivec2(0,e))-tallAt(c+ivec2(0,e))));`)
       .replace('#include <begin_vertex>', `vec3 transformed=vec3((float(c.x)+.5)*${cell.toFixed(4)}-${half.toFixed(4)},tallAt(c)-position.y*spot.z*12.,(float(c.y)+.5)*${cell.toFixed(4)}-${half.toFixed(4)});vW=transformed;vUp=objectNormal;`);
-    if (skin) { paint(s, g, photo, skin); return; }
+    lit(s); if (skin) { paint(s, g, photo, skin); return; }
     /* 눈금: 비탈에는 높이를 따라, 평평한 데에는 바둑판으로. 멀면 스며들어 사라진다 */ s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vUp;\nvec3 rule(float s,float w){vec3 q=vW/s,f=fwidth(q),a=abs(fract(q-.5)-.5),k=max(vec3(w/s),f*.7);return (1.-smoothstep(k,k+f,a))*min(vec3(1.),vec3(w/s)/k*1.6)*(1.-smoothstep(vec3(.05),vec3(.25),f));}')
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 up=normalize(vUp),w=sqrt(max(vec3(0.),1.-up*up)),ten=rule(10.,.22)*w,two=rule(2.,.05)*w;float l10=max(ten.x,max(ten.y,ten.z)),l2=max(two.x,max(two.y,two.z));diffuseColor.rgb=vec3(mix(.27,.44,smoothstep(.45,.9,up.y)))*(1.-.6*l10-.24*l2);'); };
   const mesh = new T.Mesh(geo, mat); mesh.receiveShadow = true; mesh.frustumCulled = false;

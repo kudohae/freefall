@@ -5,7 +5,7 @@ const { hypot, sqrt, abs, exp, min, max } = Math;
 export const CUTS = [
   { name: '제비', note: '작고 재빠르다. 빨리 날고 빨리 가라앉는다.', cuff: 0, flap: .3, dip: .15, tail: .06 },
   { name: '솔개', note: '밸런스가 좋다.', cuff: 0, flap: .9, dip: 0, tail: .06 },
-  { name: '가오리', note: '좌우로 넓고 꼬리가 길다. 느긋하게 난다.', cuff: 0, flap: .9, dip: -.3, tail: .15 }
+  { name: '가오리', note: '좌우로 넓고 꼬리가 길다. 비교적 느긋하게 난다.', cuff: 0, flap: .9, dip: -.3, tail: .15 }
 ];
 /* 천의 꼭짓점은 팔다리 끝을 섞은 자리다: [토막, 끝(0 시작, 1 끝), 몫]. 천이 받은 힘도 같은 몫으로 그 끝들이 버틴다 */
 const mixp = (a, b, t) => [...a.map(([i, e, w]) => [i, e, w * (1 - t)]), ...b.map(([i, e, w]) => [i, e, w * t])], tri = (side, rear, ...p) => ({ side, rear, p });

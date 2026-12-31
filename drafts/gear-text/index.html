@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>장비창 글 고치기</title>
+<meta name="claude:search" content="A phone-first text editor for the equipment screen of a wingsuit game, in Korean. Pick an item such as suit, helmet or goggles, tap any label or description and rewrite it in place; edits save by themselves and can be undone or copied. Deep sky blue with in-game photos. Also known as a copy editor or microcopy sheet.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@sun-typeface/suit@2.0.5/fonts/variable/woff2/SUIT-Variable.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{--sky:#1b436f;--deep:#12304f;--line:#ffffff2e;--soft:#c9d8e8;--mark:#ffe08a;--plex:"IBM Plex Sans KR","Malgun Gothic",sans-serif;--suit:"SUIT Variable","SUIT","Malgun Gothic",sans-serif}
+html{background:var(--sky);scroll-padding-top:64px}
+body{margin:0;color-scheme:dark;background:var(--sky);color:#fff;font:500 16px/1.5 var(--plex);overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:2px}
+nav{position:sticky;top:0;z-index:2;background:var(--deep);display:flex;gap:4px;overflow-x:auto;padding:0 10px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;height:52px;padding:0 10px;font:800 17px/1 var(--suit);letter-spacing:-.03em;color:#ffffffa6;white-space:nowrap;position:relative}
+nav button[aria-current=true]{color:#fff}
+nav button[aria-current=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:9px;height:3px;background:#fff}
+nav sup{font:700 13px/1 var(--plex);color:var(--mark);margin-left:3px;vertical-align:6px}
+.wrap{max-width:1080px;margin:0 auto;padding-bottom:110px}
+.photo{width:100%;aspect-ratio:450/310;background-size:194.5% auto;background-position:35% 40%;background-repeat:no-repeat}
+.photo[hidden]{display:none}
+main{padding:20px 18px 0}
+section{border-top:1px solid var(--line);padding:16px 0 18px}
+.head{padding-bottom:18px}
+.pair{display:grid;grid-template-columns:minmax(0,7.2em) minmax(0,1fr);gap:0 14px;align-items:start}
+.pair+.pair{border-top:1px solid #ffffff14}
+.t{padding:6px 0}
+textarea{display:block;width:100%;resize:none;overflow:hidden;field-sizing:content;border:0;border-bottom:1px dashed #ffffff4d;background:none;color:inherit;font:inherit;line-height:1.45;padding:3px 0;margin:0;min-height:32px;border-radius:0;outline:0}
+textarea:focus{border-bottom:2px solid #fff;padding-bottom:2px;background:#ffffff12}
+.name textarea{font:900 40px/1.1 var(--suit);letter-spacing:-.05em}
+.title textarea{font:800 19px/1.35 var(--suit);letter-spacing:-.02em}
+.opt textarea{font-weight:700}
+.note textarea{color:var(--soft)}
+.done textarea{color:var(--mark);border-bottom-color:var(--mark)}
+.was{display:none;font-size:14px;line-height:1.4;color:var(--soft);padding-top:5px;gap:10px;align-items:baseline;justify-content:space-between}
+.done .was{display:flex;flex-wrap:wrap}
+.was button{font-weight:700;color:#fff;min-height:32px;padding:0 2px}
+.tip{font-size:14px;color:var(--soft);margin:4px 0 0}
+footer{position:fixed;left:0;right:0;bottom:0;z-index:2;background:var(--deep);padding:8px 18px max(8px,env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:14px;min-height:60px}
+footer p{margin:0;flex:1;line-height:1.35}footer b{display:block;font:800 17px/1.3 var(--suit)}footer small{font-size:13px;color:var(--soft)}
+footer button{height:44px;padding:0 4px;font:800 17px/1 var(--suit)}footer button:disabled{opacity:.35;cursor:default}
+#out{width:100%;max-height:38vh;overflow:auto;background:#ffffff12;padding:8px}
+@media(min-width:860px){.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:36px;padding:28px 28px 0}.photo{position:sticky;top:80px}main{padding:0}.cols.bare{display:block;max-width:640px;margin:0 auto}}
+@media(prefers-reduced-motion:no-preference){textarea{transition:color .15s}}
+</style></head><body>
+<nav id="tabs" aria-label="장비"></nav>
+<div class="wrap"><div class="cols" id="cols"><div class="photo" id="photo" role="img"></div><main id="sheet"></main></div></div>
+<footer><p><b id="count">글을 누르면 바로 고쳐집니다</b><small id="state">불러오는 중</small></p><button id="copy" disabled>모두 복사</button></footer>
+<script>
+{
+/* 한 장비: [열쇠, 이름, 역할, 묶음…]. 묶음: [제목, 줄…]. 줄: 글 하나(설명)이거나 [고를 것, 설명]. {n} 은 게임이 숫자를 넣는 자리 */
+const DATA = [
+ ['suit','슈트','비행 스타일을 결정한다.',
+  ['종류',['맨몸','테토.'],['제비','작고 재빠르다. 빨리 날고 빨리 가라앉는다.'],['솔개','밸런스가 좋다.'],['가오리','좌우로 넓고 꼬리가 길다. 느긋하게 난다.']],
+  ['시뮬레이션 값',['앞으로 km/h',null],['아래로 km/h',null],['활공비',null],'활공비 2.0 = 1m 하강에 2m 전진'],
+  ['색상 프리셋'],
+  ['부위별 색상',['날개',null],['몸통',null],['무늬',null],['앞단',null],['지퍼',null],['소매',null]]],
+ ['helmet','헬멧','머리를 보호한다. 위에 카메라를 장착할 수 있다.',
+  ['카메라',['없음','아무것도 달지 않는다.'],['헬멧 위','유튜브 스타가 되어 볼까.']],
+  ['헬멧 색']],
+ ['canopy','낙하산','펴는 순간의 충격과 내리는 빠르기를 정한다.',
+  ['낙하산 넓이',['200','작고 빠르다. 가장 날쌔게 돌고 세게 내린다.'],['220','조금 작다. 빠르고 민첩하다.'],['235','그냥저냥 무난한 크기.'],['260','조금 크다. 느긋하고 사뿐히 내린다.'],['280','가장 크다. 느리게 뜨고 둔하게 돈다.']],
+  ['보조낙하산 지름',['32','지름 32인치. 아주 빠를 때 쓴다.'],['36','36인치. 윙슈트에 흔히 쓴다.'],['38','38인치. 두루 쓴다.'],['42','42인치. 낮은 곳에서 곧바로 펼 때. 빠를 때 쓰면 크게 채인다.']],
+  ['줄을 모으는 그물',['큰 눈, 빨리 펴짐','줄을 모으는 그물의 눈이 크다. 빨리 펴진다.'],['작은 눈, 천천히 펴짐','그물의 눈이 작다. 천천히 펴져 덜 채인다.']],
+  ['색',['배낭',null],['낙하산',null],['띠',null]]],
+ ['eye','고글','고글 안쪽 HUD다. 드래그해서 요소를 옮길 수 있다.',
+  ['고글 화면',['끄기','아무것도 비추지 않는다.'],['켜기','숫자가 보인다. 벽에 바짝 붙으면 위성이 가려 값이 흐려진다.']],
+  ['비출 값',['전진','전방 진행 속력'],['하강','하강 속력'],['전체 속력','전진+하강 속력'],['활공비','하강 1m당 전진 거리(m)'],['낙하 고도','시작 시점 기준 낙하 거리'],['착륙 지점','방향 및 남은 거리'],['진로 표식','진행 방향 및 각도']],
+  ['글자 크기'],
+  ['이름과 단위',['숫자만','숫자만 보인다.'],['함께','단위와 라벨을 적는다.']],
+  ['바뀌는 빠르기',['초당 2번','차분해서 읽기 쉽지만 늦다.'],['4번','고글 기본값이다.'],['10번','민감하므로 읽기 어렵다.']],
+  ['비행 화면 미리 보기','흐린 숫자는 설정에서 끄고 켬']],
+ ['tone','안내음','헬멧 왼쪽 수신기. 계기값을 음높이와 빈도로 안내한다.',
+  ['측정값',['끄기','아무 소리도 내지 않는다.'],['활공비','활공비가 클수록 높은 음이 난다. 빨리 바뀔수록 자주 울린다.'],['전진','앞으로 속력이 클수록 높은 음이 난다.'],['하강','아래로 속력이 클수록 높은 음이 난다.'],['전체','전체 속력이 클수록 높은 음이 난다.']],
+  ['음높이',['들어 보기',null],['{n} 가장 낮은 음',null],['{n} 가장 높은 음',null],'두 점을 끌어 가장 낮은 음과 높은 음이 날 값을 정한다.'],
+  ['조용할 때',['아래로 {n}km/h 밑',null],'이보다 천천히 떨어지면 소리를 내지 않는다.'],
+  ['말로 읽어 주기',['끄기','음으로만 듣는다.'],['5초마다','5초마다 숫자를 말로 읽는다.'],['10초마다','10초마다 숫자를 말로 읽는다.']]],
+ ['wrist','손목 고도계','왼 손등의 화면. 날면서 손을 보면 읽힌다.',
+  ['손목 고도계',['끄기','차지 않는다.'],['켜기','왼 손등에 찬다.']],
+  ['띄울 값',['고도','착륙할 곳에서 잰 높이.'],['하강 속력','떨어지는 빠르기.']],
+  ['단위',['미터','고도는 m, 속력은 km/h로 적는다.'],['피트','고도는 ft, 속력은 mph로 적는다.']],
+  ['손등 화면',['고도',null],['하강',null]]],
+ ['alarm','고도 경보','헬멧 오른쪽의 경보기. 정한 높이에서 귀에 울린다.',
+  ['고도 경보',['끄기','울리지 않는다.'],['켜기','낙하산을 펼 때를 놓치지 않게 귀에 울린다.']],
+  ['울릴 높이',['착륙',null],'점을 위아래로 끈다. 착륙할 곳에서 잰 높이다.'],
+  ['쓸 경보',['첫째, 느린 삑삑',null],['둘째, 빠른 삑삑',null],['셋째, 사이렌',null],'켜면 그 소리를 들려준다.']],
+ ['rec','기록계','지난 12초를 화면 아래에 선으로 그린다.',
+  ['기록계',['끄기','선을 그리지 않는다.'],['켜기','나는 동안 화면 아래에 선이 흐른다.']],
+  ['그릴 값',['힘','몸이 받는 무게, 몸무게의 몇 배'],['속도','전체 속력, km/h'],['각도','아래로 기운 길의 각도']],
+  ['미리 보기','급강하하다 몸을 세워 솟을 때의 12초.']],
+ ['prep','준비','절벽에 설 때 끈과 지퍼의 상태를 정한다.',
+  ['끈과 지퍼',['직접 채우기','풀린 채 절벽에 선다. 뛰기 전에 하나씩 잠근다. 잊으면 그대로 뛴다.'],['다 채우기','모두 잠근 채 절벽에 선다. 바로 뛰어도 된다.']]],
+ ['list','왼쪽 목록',null,
+  ['착용 장비',['카메라 있음',null],['카메라 없음',null],['{n}제곱피트',null]],
+  ['계기 장치',['숫자 {n}개',null],['앞으로 속력',null],['아래로 속력',null],['전체 속력',null],['끔',null]],
+  ['뛰기 전',['절벽에서 직접',null],['다 채우고',null]]]
+];
+const $ = q => document.querySelector(q), el = (t, o = {}, ...c) => { const e = Object.assign(document.createElement(t), o); e.append(...c.filter(Boolean)); return e; };
+/* 글마다 바뀌지 않는 열쇠: 장비-묶음-줄-칸 */
+const TEXT = {}, PLACE = {}; const reg = (id, s, place) => { TEXT[id] = s; PLACE[id] = place; return id; };
+const ITEMS = DATA.map(([k, name, role, ...groups]) => ({ k, name, head: k === 'list' ? null : reg(`${k}-name`, name, `${name} > 이름`), role: role && reg(`${k}-role`, role, `${name} > 소개`), groups: groups.map(([t, ...rows], g) => ({ title: reg(`${k}-${g}`, t, `${name} > 제목`), rows: rows.map((r, i) => Array.isArray(r) ? [reg(`${k}-${g}-${i}-a`, r[0], `${name} > ${t}`), r[1] === null ? null : reg(`${k}-${g}-${i}-b`, r[1], `${name} > ${t} > ${r[0]}`)] : reg(`${k}-${g}-${i}`, r, `${name} > ${t} > 설명`)) })) }));
+const KEEP = 'gear-text-pending'; let pending = {}, server = {}, db = null, at = 'suit', off = '';
+try { pending = JSON.parse(localStorage.getItem(KEEP) || '{}'); } catch {}
+const hold = () => { try { localStorage.setItem(KEEP, JSON.stringify(pending)); } catch {} };
+const now = id => id in pending ? pending[id] : server[id] && server[id].was === TEXT[id] ? server[id].now : TEXT[id];
+const changed = () => Object.keys(TEXT).filter(id => now(id) !== TEXT[id]);
+const grow = a => { if (CSS.supports('field-sizing', 'content')) return; a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; };
+/* 고칠 수 있는 글 한 칸 */
+const cell = (id, kind) => { const a = el('textarea', { id, rows: 1, spellcheck: false, value: now(id), ariaLabel: PLACE[id], enterKeyHint: 'done' }), was = el('span', { textContent: '원래: ' + TEXT[id] }), b = el('button', { type: 'button', textContent: '되돌리기', onclick: () => { a.value = TEXT[id]; edit(id, TEXT[id]); grow(a); } }), box = el('div', { className: 't ' + kind }, a, el('div', { className: 'was' }, was, b)); box.classList.toggle('done', now(id) !== TEXT[id]);
+  a.oninput = () => { if (a.value.includes('\n')) a.value = a.value.replace(/\n+/g, ' '); edit(id, a.value); grow(a); }; a.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); a.blur(); } }; a.onblur = () => { if (!a.value.trim()) { a.value = TEXT[id]; edit(id, TEXT[id]); grow(a); } }; return box; };
+function draw() {
+  const it = ITEMS.find(i => i.k === at), p = $('#photo'); p.hidden = at === 'list'; $('#cols').className = 'cols' + (at === 'list' ? ' bare' : ''); if (at !== 'list') { p.style.backgroundImage = `url(${at}.jpg)`; p.ariaLabel = it.name + ' 화면'; }
+  $('#sheet').replaceChildren(el('div', { className: 'head' }, it.head && cell(it.head, 'name'), it.role && cell(it.role, 'role'), at === 'list' && el('p', { className: 'tip', textContent: '왼쪽 목록에서 장비 이름 아래에 적히는 지금 값입니다. 장비 이름은 각 장비에서 고칩니다.' })), ...it.groups.map(g => { const raw = g.rows.some(r => Array.isArray(r) ? r.some(i => i && TEXT[i].includes('{n}')) : TEXT[r].includes('{n}')); return el('section', {}, cell(g.title, 'title'), ...g.rows.map(r => Array.isArray(r) ? r[1] ? el('div', { className: 'pair' }, cell(r[0], 'opt'), cell(r[1], 'note')) : cell(r[0], 'opt') : cell(r, 'note')), raw && el('p', { className: 'tip', textContent: '{n} 자리에는 게임이 숫자를 넣습니다. 지우지 말고 옮기기만 하세요.' })); }));
+  document.querySelectorAll('#sheet textarea').forEach(grow); tally();
+}
+function tabs() { $('#tabs').replaceChildren(...ITEMS.map(i => el('button', { type: 'button', textContent: i.name, onclick: () => { location.hash = i.k; } }))); }
+function tally() {
+  const all = changed(), n = all.length; $('#count').textContent = n ? `고친 글 ${n}개` : '글을 누르면 바로 고쳐집니다'; $('#copy').disabled = !n; $('#state').textContent = off || (Object.keys(pending).length ? '저장하는 중' : n ? '저장됨' : '고치는 대로 저장됩니다');
+  [...$('#tabs').children].forEach((b, i) => { const k = ITEMS[i].k, m = all.filter(id => id.startsWith(k + '-')).length; b.setAttribute('aria-current', k === at); b.querySelector('sup')?.remove(); if (m) b.append(el('sup', { textContent: m })); });
+}
+/* 고친 것은 곧바로 이 기기에 적고, 잠깐 멈추면 저장소로 보낸다. 글마다 한 번에 하나씩만 보낸다 */
+const wait = {}, busy = {};
+function edit(id, s) { pending[id] = s; hold(); document.getElementById(id)?.parentElement.classList.toggle('done', s !== TEXT[id]); tally(); clearTimeout(wait[id]); wait[id] = setTimeout(() => send(id), 700); }
+async function send(id) {
+  if (!db || !(id in pending) || busy[id]) return; busy[id] = true; const s = pending[id]; let ok = false;
+  try { const d = db.doc('texts/' + id); if (s === TEXT[id] || !s.trim()) await d.delete(); else await d.set({ place: PLACE[id], was: TEXT[id], now: s }); ok = true; off = ''; if (s === TEXT[id] || !s.trim()) delete server[id]; else server[id] = { was: TEXT[id], now: s }; if (pending[id] === s) { delete pending[id]; hold(); } } catch { off = '저장하지 못했습니다. 이 기기에는 남아 있습니다'; }
+  busy[id] = false; tally(); if (ok && id in pending) send(id); else if (!ok) { clearTimeout(wait[id]); wait[id] = setTimeout(() => send(id), 8000); }
+}
+$('#copy').onclick = async () => { const s = JSON.stringify(Object.fromEntries(changed().map(id => [`${PLACE[id]} | ${TEXT[id]}`, now(id)])), null, 1), b = $('#copy'); try { await navigator.clipboard.writeText(s); b.textContent = '복사됨'; setTimeout(() => { b.textContent = '모두 복사'; }, 1500); } catch { $('#out')?.remove(); const o = el('textarea', { id: 'out', value: s, readOnly: true, rows: 8 }); $('#sheet').append(o); o.focus(); o.select(); } };
+const route = () => { const k = location.hash.slice(1); at = ITEMS.some(i => i.k === k) ? k : 'suit'; draw(); scrollTo(0, 0); $('#tabs').children[ITEMS.findIndex(i => i.k === at)].scrollIntoView({ block: 'nearest', inline: 'center' }); };
+addEventListener('hashchange', route); tabs(); route();
+/* 저장소의 글을 받는다. 지금 고치고 있는 칸은 건드리지 않는다 */
+(async () => {
+  const late = setTimeout(() => { if (!db) { off = '저장소에 잇는 중. 고친 글은 이 기기에 남습니다'; tally(); } }, 10000);
+  try { db = await window.claude?.use?.('db') ?? null; } catch { db = null; } clearTimeout(late); if (!db) { off = '이 기기에만 저장됩니다. 다 고치면 "모두 복사"를 누르세요'; tally(); return; } off = '';
+  db.collection('texts').onSnapshot(q => { server = Object.fromEntries(q.docs.map(d => [d.id, d.data()])); document.querySelectorAll('#sheet textarea').forEach(a => { if (!(a.id in TEXT) || a === document.activeElement) return; const v = now(a.id); if (a.value !== v) { a.value = v; grow(a); } a.parentElement.classList.toggle('done', v !== TEXT[a.id]); }); tally(); }, () => { off = '저장된 글을 불러오지 못했습니다'; tally(); });
+  Object.keys(pending).forEach(send); tally();
+})();
+}
+</script></body></html>
