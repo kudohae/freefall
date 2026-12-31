@@ -13,7 +13,7 @@ export class Topo {
     return o.j >= h;
   }
   finish(o, label = true) {
-    const { g, k, marks } = o; g.putImageData(o.im, 0, 0); o.im = o.up = null; if (!label) return o; g.font = `600 ${17 * k}px "Pretendard Sub"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5 * k; g.lineJoin = 'round'; g.strokeStyle = '#1b2226'; g.fillStyle = '#cdd6da';
+    const { g, k, marks } = o; g.putImageData(o.im, 0, 0); o.im = o.up = null; if (!label) return o; g.font = `600 ${17 * k}px "Plex"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5 * k; g.lineJoin = 'round'; g.strokeStyle = '#1b2226'; g.fillStyle = '#cdd6da';
     const put = []; for (const l in marks) { const P = marks[l], n = P.length / 2; for (let t = 0, c = 0; t < 60 && c < 4; t++) { const q = (t * 7919) % n * 2, a = P[q], b = P[q + 1]; if (put.some(p => hypot(p[0] - a, p[1] - b) < 150 * k)) continue; put.push([a, b]); c++; g.strokeText(l, a, b); g.fillText(l, a, b); } } return o;
   }
   /* 지금 보이는 자리를 ms 동안만 그린다 */

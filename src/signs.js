@@ -1,6 +1,6 @@
 /* 세상 속에 서 있는 큰 글자. 사람 뒤에 서고, 앞의 것에 가린다 */
 import * as T from 'three'; const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-export const FACE = '"Pretendard Sub","Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif';
+export const FACE = '"SUIT","Plex","Malgun Gothic",sans-serif';
 const Q = new T.Vector3();
 export class Sign {
   constructor(scene, text, weight = 900) { this.weight = weight; this.mesh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false, side: T.DoubleSide })); this.mesh.visible = false; this.mesh.frustumCulled = false; scene.add(this.mesh); this.say(text); }

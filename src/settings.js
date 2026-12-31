@@ -31,6 +31,7 @@ export const SETTINGS = [
     onoff('ahead', '도착 예측', 0),
     onoff('tunnel', '시야 좁아짐', 1),
     onoff('line', '길 표시', 1),
+    onoff('tape', '늘 녹화', 0),
     onoff('stat', '프레임 표시', 0)] },
   { name: '조작', all: [part('mouse', '마우스 감도', 1, 2.5, .3)] }
 ];

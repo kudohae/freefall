@@ -2,6 +2,7 @@
    밤과 구름은 비행에 그려지기 전까지 고를 수 없다: 시각은 해가 떠 있는 동안, 수증기는 하늘이 맑은 만큼까지다 */
 import { SITES, SPAN, dateOf, daylight, usual, most, sky, clearest } from './almanac.js'; import { falls, lip } from './survey.js';
 const { min, max, sin, cos, floor, ceil, round } = Math, clamp = (x, a, b) => min(b, max(a, x));
+/* 시각을 초까지 적는다. 흐르는 것이 보인다 */ export const ticking = h => { const t = floor(h * 3600 + 1e-3) % 86400, two = v => String(v).padStart(2, '0'); return `${two(floor(t / 3600))}:${two(floor(t / 60) % 60)}:${two(t % 60)}`; };
 export const num = v => round(v).toLocaleString('ko').replace('-', '−'), dec = (v, n = 1) => v.toFixed(n).replace(/^-(0\.?0*)$/, '$1').replace('-', '−'), clock = h => { const m = round(h * 60) % 1440; return `${String(floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 const WAY = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'], TOP = 3000;
 /* 휠 한 칸. 눈금(step)에 딱 떨어지는 다음 값으로 간다. loop 면 끝(b)이 곧 처음(a)이다 */
@@ -10,11 +11,16 @@ export function notch(v, step, dir, a, b, loop) { const k = dir > 0 ? floor(v / 
 export function start(land, s, up) { const a = lip(land, s.x, s.z, s.yaw) ?? 0, [d] = falls(land, s.x - sin(s.yaw) * a, s.z - cos(s.yaw) * a, s.yaw, [100]); return { y: land.height(s.x, s.z) + up, drop: d + up }; }
 /* 바란 것. n: 올해 며칠째, part: 하루 가운데 어디쯤(시각을 직접 고르면 null), h: 시각, dT: 평년보다 더운 정도, wet: 그 기온에서 공기가 담을 수 있는 수증기 가운데 몇 할, speed dir: 3000m 의 바람, fall: 기온감률(도/km), high: 땅에서 떠나는 높이 */
 const WISH = { id: 'lauterbrunnen', spot: 4, n: 200, part: 1, h: 8.5, dT: 0, wet: .4, speed: 8, dir: 285, fall: 6.5, high: 0 }, FIT = { spot: [0, 7], n: [1, 365], h: [0, 24], dT: [-SPAN, SPAN], wet: [.005, 1], speed: [0, 30], dir: [0, 359], fall: [4, 9.8], high: [0, TOP] };
+/* 시각은 여기 하나뿐이다. 고른 시각(h)에서, 그 날씨로 풀어 둔 바람이 분 시간만큼 지난 것이 지금(now)이다. 날씨, 수동 지정, 태블릿, 기록이 모두 now 를 읽는다 */
 export class Plan {
-  constructor(old) { this.w = { ...WISH }; if (old && SITES[old.id]) { this.w.id = old.id; for (const k in FIT) if (Number.isFinite(old[k])) this.w[k] = clamp(old[k], ...FIT[k]); this.w.spot = round(this.w.spot); if ('part' in old) this.w.part = [0, 1, 2, 3].includes(old.part) ? old.part : null; } this.settle(); }
+  constructor(old) { this.w = { ...WISH }; this.turn = 0; this.air = null; if (old && SITES[old.id]) { this.w.id = old.id; for (const k in FIT) if (Number.isFinite(old[k])) this.w[k] = clamp(old[k], ...FIT[k]); this.w.spot = round(this.w.spot); if ('part' in old) this.w.part = [0, 1, 2, 3].includes(old.part) ? old.part : null; } this.settle(); }
   /* 바란 것에서 그날 되는 것을 구한다 */
-  settle() { const { w } = this, s = this.site = SITES[w.id]; this.usual = usual(s, w.n); this.T = this.usual + w.dT; this.full = most(s, this.T); const D = this.D = daylight(s, w.n); this.h = clamp(w.part === null ? w.h : this.hours[w.part][1], D.up, D.down); const c = { T: this.T, speed: w.speed, dir: w.dir, fall: w.fall }; this.most = clearest(s, w.n, this.h, c, this.full, D); this.wet = min(w.wet, this.most); this.sky = sky(s, w.n, this.h, { ...c, q: this.wet * this.full }, D); return this; }
-  set(o) { Object.assign(this.w, o); return this.settle(); }
+  settle() { const { w } = this, s = this.site = SITES[w.id]; this.usual = usual(s, w.n); this.T = this.usual + w.dT; this.full = most(s, this.T); const D = this.D = daylight(s, w.n); this.h = clamp(w.part === null ? w.h : this.hours[w.part][1], D.up, D.down); const c = { T: this.T, speed: w.speed, dir: w.dir, fall: w.fall }; /* 해가 진 뒤로는 가지 않는다 */ const at = min(this.now, D.down); this.most = clearest(s, w.n, at, c, this.full, D); this.wet = min(w.wet, this.most); this.sky = sky(s, w.n, at, { ...c, q: this.wet * this.full }, D); return this; }
+  /* 시각을 고르면 같은 시각이라도 거기서 새로 시작한다 */ set(o) { if ('h' in o) this.turn++; Object.assign(this.w, o); return this.settle(); }
+  /* 이것이 같으면 같은 바람이다. 기온과 수증기는 바람을 바꾸지 않는다 */ get key() { const { id, n, speed, dir, fall } = this.w; return [id, n, this.h, speed, dir, fall, this.turn].join(); }
+  /* 이 날씨로 푼 바람 */ ride(air) { this.air = air; air.same = this.key; }
+  /* 고른 시각에서 지난 시간(초) */ get gone() { const { air } = this; return air && air.same === this.key ? air.t : 0; }
+  get now() { return round(this.h * 60) / 60 + this.gone / 3600; }
   get hours() { const { up, top, down } = this.D; return [['새벽', up + .25], ['아침', up + 2.6], ['한낮', top], ['저녁', down - .8]]; }
   get date() { const d = dateOf(this.w.n); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; }
   /* 기본: [이름, [글, 골랐는가, 바꿀 것, 지금은 안 되는가]] */
@@ -27,7 +33,7 @@ export class Plan {
     const { w, usual: u, full, D } = this;
     return [
       { name: '날짜', line: [1, 365], can: [1, 365], v: w.n, set: v => ({ n: round(v) }), say: this.date, step: 1, big: 7, loop: 366 },
-      { name: '시각', line: [0, 24], can: [D.up, D.down], v: this.h, set: v => ({ h: v, part: null }), say: clock(this.h), step: 1 / 60, big: 1 / 6 },
+      { name: '시각', line: [0, 24], can: [D.up, D.down], v: this.now, set: v => ({ h: v, part: null }), say: clock(floor(this.now * 60 + 1e-6) / 60), step: 1 / 60, big: 1 / 6 },
       { name: '골짜기 기온', line: [u - 18, u + 18], can: [u - SPAN, u + SPAN], v: this.T, set: v => ({ dT: v - u }), say: `${dec(this.T, 0)}도`, step: 1, big: 5 },
       { name: '수증기', line: [0, 22], can: [min(.05, this.most) * full, this.most * full], v: this.wet * full, set: v => ({ wet: v / full }), say: `${dec(this.wet * full)}g/kg`, step: .1, big: 1 },
       { name: '기온감률', line: [3, 11], can: FIT.fall, v: w.fall, set: v => ({ fall: v }), say: `${dec(w.fall)}도/km`, step: .1, big: .5 },
