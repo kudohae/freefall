@@ -1,17 +1,12 @@
 /* 설정. 항목은 모두 여기에만 적고, 화면과 저장은 이 표를 그대로 따른다.
    min max step 이 있으면 끄는 막대이고, all 이 있으면 하나를 고른다. first 는 처음 값 */
 const part = (key, name, first, max = 1, min = 0) => ({ key, name, first, min, max, step: .05, say: v => Math.round(v * 100) + '%' }), pick = (key, name, first, ...all) => ({ key, name, first, all }), tone = (key, name) => ({ key, name, first: 0, min: -12, max: 12, step: 1, say: v => (v > 0 ? '+' : '') + v + 'dB' }), onoff = (key, name, first) => pick(key, name, first, ['끄기', 0], ['켜기', 1]);
-/* 그래픽 프리셋. 자동은 아래 단계 가운데 하나를 재서 고르고, 직접은 세 값을 손으로 정한 것이다 */
-export const AUTO = 0, OWN = 9, LEVELS = { 1: { name: '최저', scale: .5, shadow: 0, edge: 0 }, 2: { name: '낮음', scale: .7, shadow: 1024, edge: 0 }, 3: { name: '보통', scale: .85, shadow: 1024, edge: 2 }, 4: { name: '높음', scale: 1, shadow: 2048, edge: 4 } };
+/* 그래픽 프리셋. 자동은 아래 단계 가운데 하나를 재서 고르고, 직접은 네 값을 손으로 정한 것이다 */
+export const AUTO = 0, OWN = 9, LEVELS = { 1: { name: '최저', scale: .5, shadow: 0, edge: 0, wood: .4 }, 2: { name: '낮음', scale: .7, shadow: 1024, edge: 0, wood: .6 }, 3: { name: '보통', scale: .85, shadow: 1024, edge: 2, wood: .8 }, 4: { name: '높음', scale: 1, shadow: 2048, edge: 4, wood: 1 } };
 /* 한 장을 그리는 데 쓸 시간(ms). 초당 60장이 16.7ms 이고, 나머지는 물리와 무거운 순간의 몫이다 */ export const BUDGET = 10;
-const STEPS = Object.keys(LEVELS).map(Number); export const HEAVY = ['scale', 'shadow', 'edge'];
+const STEPS = Object.keys(LEVELS).map(Number); export const HEAVY = ['scale', 'shadow', 'edge', 'wood'];
 /* cost(단계) 가 예산 안에 드는 가장 좋은 단계 */ export const fit = cost => STEPS.toReversed().find(n => cost(n) <= BUDGET) ?? STEPS[0];
 /* 단계의 값을 끼운다 */ export const wear = (o, n) => { const L = LEVELS[n]; if (L) for (const k of HEAVY) o[k] = L[k]; return o; };
-/* 나는 동안 지켜본다. 4초를 모아 가운데 값이 초당 50장에 못 미치면 -1(낮춘다). 낮춰도 열에 하나만큼도 빨라지지 않으면 그림 탓이 아니므로 1(되돌린다)을 내고 그만둔다 */
-export class Watch {
-  constructor() { this.d = []; this.sum = 0; this.was = 0; this.off = false; }
-  /* room: 더 낮출 단계가 있는가 */ step(dt, room = true) { if (this.off) return 0; this.d.push(dt); this.sum += dt; if (this.sum < 4) return 0; const mid = this.d.sort((a, b) => a - b)[this.d.length >> 1], was = this.was; this.d = []; this.sum = this.was = 0; if (was && mid > was * .9) { this.off = true; return 1; } if (mid <= 1 / 50 || !room) return 0; this.was = mid; return -1; }
-}
 export const SETTINGS = [
   { name: '소리', all: [part('volume', '전체 볼륨', .8), part('wind', '바람 소리', 1), part('effect', '효과음', 1), tone('bass', '저음'), tone('treble', '고음')] },
   { name: '그래픽', all: [
@@ -21,7 +16,8 @@ export const SETTINGS = [
     { key: 'fov', name: '시야각', first: 68, min: 55, max: 95, step: 1, say: v => v + '°' },
     part('scale', '해상도', 1, 1, .5),
     pick('shadow', '그림자', 2048, ['끄기', 0], ['보통', 1024], ['높음', 2048]),
-    pick('edge', '계단 현상 제거', 4, ['끄기', 0], ['2배', 2], ['4배', 4])] },
+    pick('edge', '계단 현상 제거', 4, ['끄기', 0], ['2배', 2], ['4배', 4]),
+    /* 이만큼 가까운 나무만 입체로 그린다. 90m 의 몇 배인가 */ pick('wood', '입체 나무', 1, ['36m', .4], ['54m', .6], ['72m', .8], ['90m', 1])] },
   { name: '게임 표시', note: '실제 장비에는 없는, 게임이 보여 주는 정보다. 고글에 뜨는 것은 장비에서 정한다.', all: [
     pick('aim', '조준점', 2, ['끄기', 0], ['움직일 때', 2], ['켜기', 1]),
     onoff('num', '큰 숫자', 1),

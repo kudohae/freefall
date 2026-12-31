@@ -67,12 +67,13 @@ export function pose(q, f) {
 export const WATER = 1025, SHORE = 1.6;
 /* 토막마다의 밀도(kg/m³). 숨을 들이쉰 가슴은 뜨고 다리는 가라앉는다. 그래서 물에서는 몸이 저절로 선다. 온몸으로는 985다 */ const DENSE = [1110, 795, 1010, ...sides([1070, 1130, 1160], [1050, 1090, 1100])];
 const SPOT = [-.387, 0, .387];
+/* f.shear: 몸 둘레에서 바람이 자리마다 달라지는 정도(몸 좌표, 1/초). 없으면 온몸이 같은 바람을 맞는다 */
 export function air(f, u, w, rho, h, R) {
-  const { a, b, t, len, com, F, T, C } = f, P = f.P; let k = .5 * rho; F.fill(0); T.fill(0); P.fill(0);
+  const { a, b, t, len, com, F, T, C, shear: Q } = f, P = f.P; let k = .5 * rho; F.fill(0); T.fill(0); P.fill(0);
   for (let i = 0; i < 15; i++) {
     const j = i * 3, tx = t[j], ty = t[j + 1], tz = t[j + 2], cx = (a[j] + b[j]) / 2 - com[0], cy = (a[j + 1] + b[j + 1]) / 2 - com[1], cz = (a[j + 2] + b[j + 2]) / 2 - com[2], L = len[i], bare = f.suit ? sleek(f, i) : 1;
     for (const e of SPOT) {
-      let rx = cx + tx * L * e, ry = cy + ty * L * e, rz = cz + tz * L * e, fx, fy, fz; if (R) k = .5 * (h + R[3] * rx + R[4] * ry + R[5] * rz < 0 ? WATER : rho); const x = u[0] - (w[1] * rz - w[2] * ry), y = u[1] - (w[2] * rx - w[0] * rz), z = u[2] - (w[0] * ry - w[1] * rx), sp = hypot(x, y, z);
+      let rx = cx + tx * L * e, ry = cy + ty * L * e, rz = cz + tz * L * e, fx, fy, fz; if (R) k = .5 * (h + R[3] * rx + R[4] * ry + R[5] * rz < 0 ? WATER : rho); let x = u[0] - (w[1] * rz - w[2] * ry), y = u[1] - (w[2] * rx - w[0] * rz), z = u[2] - (w[0] * ry - w[1] * rx); if (Q) { x += Q[0] * rx + Q[1] * ry + Q[2] * rz; y += Q[3] * rx + Q[4] * ry + Q[5] * rz; z += Q[6] * rx + Q[7] * ry + Q[8] * rz; } const sp = hypot(x, y, z);
       if (DIA[i]) { const al = x * tx + y * ty + z * tz, nx = x - al * tx, ny = y - al * ty, nz = z - al * tz, p = k * bare * CD[i] * DIA[i] * L * hypot(nx, ny, nz) / 3, s = k * bare * (END[i] + .0628 * DIA[i] * L) * abs(al) * al / 3; fx = p * nx + s * tx; fy = p * ny + s * ty; fz = p * nz + s * tz; }
       else if (i < 3) { const S = SLAB[i], g = k * sp / 3; let lx = x, ly = y, lz = z; if (i === 1) { lx = C[0] * x + C[3] * y + C[6] * z; ly = C[1] * x + C[4] * y + C[7] * z; lz = C[2] * x + C[5] * y + C[8] * z; } const px = lx * S[0] * g, py = ly * S[1] * g * bare, pz = lz * S[2] * g, h = -.12 * ly / max(sp, 1e-6);   // 비스듬히 맞으면 힘이 앞쪽에 걸린다
         if (i === 1) { fx = C[0] * px + C[1] * py + C[2] * pz; fy = C[3] * px + C[4] * py + C[5] * pz; fz = C[6] * px + C[7] * py + C[8] * pz; rx += h * C[1]; ry += h * C[4]; rz += h * C[7]; } else { fx = px; fy = py; fz = pz; ry += h; } }
@@ -97,6 +98,8 @@ export function swing(f, g, dt, o) {
 }
 /* 온도, 습도, 고도에서 공기의 무게 */
 /* 기압(hPa), 공기가 품을 수 있는 수증기의 압력(hPa), 축축한 공기의 밀도(kg/m³) */ export const press = y => 1013.25 * (1 - 2.2558e-5 * y) ** 5.2559, vapor = T => 6.112 * Math.exp(17.67 * T / (T + 243.5)), thick = (p, T, e) => (p - .378 * e) * 100 / (287.05 * (T + 273.15));
+/* 기온과 수증기에서 높이마다의 기압. 공기의 무게가 아래를 누른다(정역학 평형). 더운 공기는 가벼워서 위로 갈수록 기압이 천천히 준다. z0 에서는 표준 기압이다 */
+export function column(temp, moist, z0) { const up = [Math.log(press(z0))], down = [up[0]], S = 100, k = G / 287.05, go = (L, s) => { const i = L.length - 1, z = z0 + s * (i + .5) * S, p = Math.exp(L[i]), T = (temp(z) + 273.15) / (1 - .378 * moist(z) / p); L.push(L[i] - s * k * S / T); }; return z => { const d = (z - z0) / S, L = d < 0 ? down : up, a = abs(d), i = min(200, Math.floor(a)); while (L.length < i + 2) go(L, d < 0 ? -1 : 1); return Math.exp(L[i] + (L[i + 1] - L[i]) * (a - i)); }; }
 export const density = (y, temp = 12, hum = .6) => { const T = temp - .0065 * y; return thick(press(y), T, hum * vapor(T)); };
 /* 활짝 폈을 때의 넓이: 왼팔, 오른팔, 다리 */
 for (const c of CUTS) { const f = frame(), q = new Float64Array(NQ), p = [0, 0, 0]; for (const k in LIMB) q.set(spread(k[1] === 'H' ? .8 : .85, 1, 0, LIMB[k], p), LIMB[k]); f.suit = 1; f.cut = c; pose(q, f); c.full = [...f.open]; }

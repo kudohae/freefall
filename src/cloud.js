@@ -1,0 +1,30 @@
+/* 구름과 안개와 눈비의 장막. 공기 속의 물(drops.js)이 빛을 가리고 흩는 것을 눈에서부터 짚어 가며 더한다. 구름의 모양을 만들어 두지 않는다. 물이 있는 데가 희게 보일 뿐이다.
+   화면의 16분의 1 크기로 매 장 새로 그리고, 마지막 필름(post.js)에서 깊이를 견주며 키운다. 앞 장을 겹치지 않으므로 빨리 날아도 자국이 남지 않는다 */
+import * as T from 'three'; import { AIR, TALL, WATER } from './breeze.js'; import { DIM } from './drops.js'; import { MANY } from './surge.js';
+const { max, min, exp, round, log } = Math, F = v => { const s = String(+v.toPrecision(7)); return /[.e]/.test(s) ? s : s + '.'; };
+/* 볕이 구름에서 얼마나 남는가. L: 곧장 지나온 몫. 나머지는 흩어져 고루 비추는데 두꺼울수록 준다 */ export const scattered = L => (1 - L) / (1 - .075 * log(max(L, 1e-30)));
+const FRAG = `precision highp float;precision highp sampler3D;layout(location=0) out vec4 o;in vec2 u;uniform sampler2D z,sky;uniform sampler3D grain;uniform mat4 inv;uniform vec3 at,sun,hot,cool,slip;uniform vec2 plane;uniform float fog,steps,dusty,roof;uniform sampler2D dustT;uniform int puffs;uniform vec4 puff[${MANY}];uniform vec2 puffC[${MANY}];${TALL}${WATER}
+const float PI=3.14159265;float hg(float c,float g){return (1.-g*g)/pow(1.+g*g-2.*g*c,1.5)/(4.*PI);}
+void main(){float d0=texture(z,u).r,far=plane.x*plane.y/(plane.x+d0*(plane.y-plane.x));vec4 q=inv*vec4(u*2.-1.,1.,1.);vec3 v=normalize(q.xyz/q.w),fwd=-vec3(inv[2][0],inv[2][1],inv[2][2]);vec4 c4=inv*vec4(0.,0.,1.,1.);float cosv=dot(v,normalize(c4.xyz/c4.w));float end=min(d0<=0.?1.3e4:far/cosv,1.3e4);
+/* 물이 든 상자의 천장까지만 */ float t=0.;if(at.y>roof){if(v.y>=0.){o=vec4(0.,0.,0.,1.);return;}t=(roof-at.y)/v.y;}else if(v.y>0.)end=min(end,(roof-at.y)/v.y);
+vec3 back=texture(sky,vec2(atan(v.z,v.x)/PI*.5+.5,asin(clamp(max(v.y,.02),-1.,1.))/PI+.5)).rgb;float mu=dot(v,sun),p0=hg(mu,.82)*.9+hg(mu,-.2)*.1,p1=hg(mu,.45),p2=hg(mu,.12);
+/* 가까운 데는 촘촘히, 멀수록 성기게. 이웃한 점마다 조금씩 어긋나게 짚는다 */ float grow=1.+3.6/steps,ds=14.*96./steps,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));vec3 c=vec3(0.);float see=1.;
+/* 눈사태의 눈뭉치. 가까운 것부터 겹친다. 가장자리는 뭉게뭉게 뜯긴다 */ vec3 pc=vec3(0.);float ps=1.,pt=1e9;for(int i=0;i<puffs;i++){vec3 q=puff[i].xyz-at;float r=puff[i].w,b=dot(q,v),e=dot(q,q)-b*b;if(e>=r*r||b<-r||ps<.01)continue;float h=sqrt(r*r-e),s0=max(0.,b-h),s1=min(end,b+h);if(s1<=s0)continue;vec3 n=(v*max(s0,b-h*.8)-q)/r,g=(at+v*max(s0,b-h*.8))/(r*3.2)+puffC[i].y*7.;float a=texture(grain,g).r*.55+texture(grain,g*2.7+.4).r*.3+texture(grain,g*6.1).r*.15,x=1.-e/(r*r),y=smoothstep(a*1.15-.12,a*1.15+.16,x),k=1.-exp(-puffC[i].x*(s1-s0)*y*x);if(k<.002)continue;float L=wetAt(at+v*s0).a,lam=.35+.65*clamp(dot(n,sun)*.7+.45-a*.35,0.,1.);vec3 l=hot*L*lam*.30+cool*(.62+.25*n.y);float f=s0*fog;l=mix(back,l,exp(-f*f));pc+=ps*k*l;ps*=1.-k;pt=min(pt,s0);}
+for(int i=0;i<160;i++){if(t>=end||see<.01||float(i)>=steps*1.6)break;if(t>=pt){c+=see*pc;see*=ps;pt=2e9;}float w=min(ds,end-t),s=t+w*j;vec3 p=at+v*s;vec4 m=wetAt(p);float fall=m.g*${F(DIM[3])}+m.b*${F(DIM[2])},k=max(0.,m.r-fall);
+ if(k>.05){/* 칸보다 작은 뭉게뭉게한 가장자리. 짙은 데는 그대로 두고 옅은 데부터 뜯긴다 */ vec3 g=p-slip;float n=texture(grain,g/1500.).r*.6+texture(grain,g/370.+.3).r*.4,x=k/(k+9.),y=clamp((x-n*.62)/(1.-n*.62),0.,1.);k*=y/x;}
+ k=(k+fall)*1e-3;
+ if(dusty>0.&&s<2500.){/* 땅 위로 날리는 눈 */ float h=p.y-landAt(p.xz),D=texture(dustT,(p.xz+landA.z)/(2.*landA.z)).r;if(D>0.&&h<90.)k+=D*D*.3*16./9.*exp(-max(h,0.)/9.);}
+ if(k>1e-6){float L=m.a,l1=pow(L,.35),l2=pow(L,.12);vec3 e=hot*(L*p0+.62*l1*p1+.40*l2*p2)*1.35+cool*mix(.45,1.,l2);float a=1.-exp(-k*w),f=s*fog;e=mix(back,e,exp(-f*f));c+=see*a*e;see*=1.-a;}
+ t+=w;ds*=grow;}
+if(pt<1.5e9){c+=see*pc;see*=ps;}o=vec4(c,see);}`;
+/* 점마다 어긋나게 짚은 자국을 이웃 아홉 점으로 고른다. 깊이가 다른 이웃은 섞지 않는다 */ const SOFT = `precision highp float;layout(location=0) out vec4 o;in vec2 u;uniform sampler2D z,t;uniform vec2 plane,px;float dep(vec2 p){return (plane.x+texture(z,p).r*(plane.y-plane.x))/(plane.x*plane.y);}
+void main(){float d=dep(u),w=0.;vec4 s=vec4(0.);for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){vec2 p=u+vec2(i,j)*px;float g=exp(-abs(dep(p)/d-1.)*6.);s+=texture(t,p)*g;w+=g;}o=s/w;}`;
+export class Cloud {
+  constructor(gl, grain, sun) {
+    this.gl = gl; [this.raw, this.to] = [0, 1].map(() => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter })); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.uni = { ...AIR, z: { value: null }, sky: { value: null }, grain: { value: grain }, inv: { value: new T.Matrix4() }, at: { value: new T.Vector3() }, sun: { value: sun }, /* 볕의 세기와 빛깔, 하늘이 고루 비추는 빛 */ hot: { value: new T.Color() }, cool: { value: new T.Color() }, slip: { value: new T.Vector3() }, plane: { value: new T.Vector2() }, fog: { value: 0 }, steps: { value: 96 }, roof: { value: 0 }, puffs: { value: 0 }, puff: { value: Array.from({ length: MANY }, () => new T.Vector4()) }, puffC: { value: Array.from({ length: MANY }, () => new T.Vector2()) } };
+    const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: 'out vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false }); this.main = pass(FRAG, this.uni); this.soft = pass(SOFT, { z: this.uni.z, t: { value: this.raw.texture }, plane: this.uni.plane, px: { value: new T.Vector2() } }); this.q = new T.Mesh(new T.PlaneGeometry(2, 2), this.main); this.q.frustumCulled = false; this.sc = new T.Scene(); this.sc.add(this.q); this.on = false;
+  }
+  /* 그린 화면(a)의 깊이까지만 짚는다. fine: 섬세함(0~1) */
+  draw(a, cam, fine = 1) { const { uni: U, to, gl } = this, w = max(2, round(a.width / 4)), h = max(2, round(a.height / 4)); if (to.width !== w || to.height !== h) { to.setSize(w, h); this.raw.setSize(w, h); this.soft.uniforms.px.value.set(1 / w, 1 / h); } U.z.value = a.depthTexture; U.inv.value.copy(cam.projectionMatrixInverse).premultiply(M.copy(cam.matrixWorld).setPosition(0, 0, 0)); U.at.value.copy(cam.position); U.plane.value.set(cam.near, cam.far); U.steps.value = round(48 + 48 * fine); for (const [m, t] of [[this.main, this.raw], [this.soft, to]]) { this.q.material = m; gl.setRenderTarget(t); gl.render(this.sc, this.cam); } }
+}
+const M = new T.Matrix4();

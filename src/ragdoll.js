@@ -1,7 +1,7 @@
 /* 힘이 풀린 몸. 부딪힌 순간의 관절 자리와 빠르기를 그대로 이어받아, 뼈 길이와 관절의 한계만 지키며 떨어진다. 정해 둔 동작은 없다.
    점 열여섯 개가 뼈로 이어져 있다. 화면은 모른다. 세상 좌표: x 동, y 위, z 남 */
-import { LEN, G } from './body.js'; import { DT } from './flight.js';
-const { min, max, hypot, sqrt } = Math, N = 16, SUB = 10;
+import { LEN, G, WATER } from './body.js'; import { DT } from './flight.js';
+const STILL = [0, 0, 0], { min, max, hypot, sqrt } = Math, N = 16, SUB = 10;
 /* 허리, 두 어깨, 등, 머리, 두 엉덩이, 꽁무니, 왼팔꿈치 왼손목 오른팔꿈치 오른손목, 왼무릎 왼발목 오른무릎 오른발목 */
 export const [W, SL, SR, NB, HD, HL, HR, PB, EL, WL, ER, WR, KL, AL, KR, AR] = Array(N).keys();
 const MASS = [9, 5.5, 5.5, 6, 5.5, 5.5, 5.5, 6, 2.2, 1.8, 2.2, 1.8, 8, 4.7, 8, 4.7], INV = MASS.map(m => 1 / m), HEFT = MASS.reduce((a, b) => a + b);
@@ -10,13 +10,14 @@ const MASS = [9, 5.5, 5.5, 6, 5.5, 5.5, 5.5, 6, 2.2, 1.8, 2.2, 1.8, 8, 4.7, 8, 4
 const BIG = 9, SPAN = [[HD, SL, .21, .36], [HD, SR, .21, .36], [HD, NB, .24, .42], [HD, W, .37, .47], [SL, HL, .44, .80], [SR, HR, .44, .80], [SL, HR, .50, .86], [SR, HL, .50, .86], [NB, PB, .46, .92], [SL, WL, .16, BIG], [SR, WR, .16, BIG], [HL, AL, .26, BIG], [HR, AR, .26, BIG], [KL, PB, .44, BIG], [KR, PB, .44, BIG], [KL, SL, .28, BIG], [KR, SR, .28, BIG], [KL, KR, .16, .80], [AL, AR, .13, BIG], [KL, AR, .13, BIG], [KR, AL, .13, BIG], [KL, W, .26, BIG], [KR, W, .26, BIG],
   ...[[EL, WL], [ER, WR]].flatMap(([e, w]) => [[e, NB, .17, BIG], [e, W, .20, BIG], [e, HD, .17, BIG], [w, NB, .20, BIG], [w, W, .17, BIG], [w, HD, .18, BIG], [w, PB, .18, BIG]])];
 /* 겉면에 닿는 살: 두 점 사이의 자리와 굵기 */ const FLESH = [[HD, HD, 0, .14], [SL, SL, 0, .09], [SR, SR, 0, .09], [NB, NB, 0, .10], [W, W, 0, .12], [HL, HL, 0, .10], [HR, HR, 0, .10], [PB, PB, 0, .08], [EL, EL, 0, .05], [ER, ER, 0, .05], [EL, WL, .55, .045], [ER, WR, .55, .045], [EL, WL, 1.35, .05], [ER, WR, 1.35, .05], [KL, KL, 0, .07], [KR, KR, 0, .07], [HL, KL, .5, .08], [HR, KR, .5, .08], [KL, AL, .5, .06], [KR, AR, .5, .06], [KL, AL, 1.12, .065], [KR, AR, 1.12, .065]];
-/* 미끄러지는 정도, 튀는 정도, 힘줄이 남은 흔들림을 재우는 빠르기(1/초), 가장 빨리 떨어지는 빠르기(m/s) */ const RUB = .45, BOUNCE = .22, TONE = 2.2, TOP = 48;
+/* 미끄러지는 정도, 튀는 정도, 힘줄이 남은 흔들림을 재우는 빠르기(1/초), 바닷가 공기(1.2kg/m³)에서 가장 빨리 떨어지는 빠르기(m/s) */ const RUB = .45, BOUNCE = .22, TONE = 2.2, TOP = 48;
 /* 물리의 틀(몸 좌표)에서 점 열여섯 개의 세상 자리 */
 export function joints(f, R, x, o = new Float64Array(N * 3)) {
   const { a, b, C, com } = f, put = (i, X, Y, Z) => { X -= com[0]; Y -= com[1]; Z -= com[2]; for (let k = 0; k < 3; k++) o[i * 3 + k] = x[k] + R[k * 3] * X + R[k * 3 + 1] * Y + R[k * 3 + 2] * Z; }, ch = (i, X, Y, Z) => put(i, C[0] * X + C[1] * Y + C[2] * Z, C[3] * X + C[4] * Y + C[5] * Z - .22, C[6] * X + C[7] * Y + C[8] * Z), at = (i, P, j) => put(i, P[j * 3], P[j * 3 + 1], P[j * 3 + 2]);
   put(W, 0, -.22, 0); at(SL, a, 3); at(SR, a, 6); ch(NB, 0, .15, .12); ch(HD, 0, .44, -.02); at(HL, a, 9); at(HR, a, 12); put(PB, 0, -.45, .12); at(EL, b, 3); at(WL, b, 4); at(ER, b, 6); at(WR, b, 7); at(KL, b, 9); at(AL, b, 10); at(KR, b, 12); at(AR, b, 13); return o;
 }
 export class Ragdoll {
+  /* 몸이 구르는 곳의 바람 wind(x, y, z)와 공기의 밀도 sky(x, y, z). 없으면 바람 없는 바닷가다 */ wind = null; sky = null;
   /* now, was: dt 만큼 떨어진 두 순간의 관절 자리. hinge: 그때 팔다리가 굽는 축(세상) */
   constructor(ground, now, was, dt, hinge) { this.g = ground; this.p = Float64Array.from(now); /* 앞 걸음의 자리와, 두 걸음 사이의 지금 보이는 자리 */ this.was = Float64Array.from(now); this.seen = Float64Array.from(now); this.left = 0; this.o = Float64Array.from(now); this.v = this.p.map((x, i) => (x - was[i]) / dt); this.hinge = Float64Array.from(hinge); this.rest = BONE.map(([i, j]) => hypot(...[0, 1, 2].map(k => now[i * 3 + k] - now[j * 3 + k]))); this.hits = []; this.touch = FLESH.map(() => ({ on: false, d: 0, n: [0, 1, 0], vn: 0 })); this.t = 0; }
   pull(i, j, lo, hi) { const { p } = this, a = i * 3, b = j * 3, x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2], l = hypot(x, y, z) || 1e-9, to = l < lo ? lo : l > hi ? hi : l; if (to === l) return; const s = (l - to) / l / (INV[i] + INV[j]), u = s * INV[i], w = s * INV[j]; p[a] += x * u; p[a + 1] += y * u; p[a + 2] += z * u; p[b] -= x * w; p[b + 1] -= y * w; p[b + 2] -= z * w; }
@@ -27,9 +28,9 @@ export class Ragdoll {
   /* 보이는 몸의 무게중심 */ heart() { const { seen } = this, o = [0, 0, 0]; for (let i = 0; i < N; i++) for (let l = 0; l < 3; l++) o[l] += MASS[i] * seen[i * 3 + l] / HEFT; return o; }
   /* 1/120초 */
   step(dt) {
-    const { p, o, v, g } = this, h = dt / SUB, q = [0, 0, 0]; this.hits.length = 0; this.t += dt;
+    const { p, o, v, g } = this, h = dt / SUB, q = [0, 0, 0]; this.hits.length = 0; this.t += dt; const X = this.x || [p[0], p[1], p[2]], W = this.wind?.(...X) || [0, 0, 0], thin = (this.sky?.(...X) ?? 1.2) / 1.2, sea = g.level?.(X[0], X[2]) ?? 0;
     for (let s = 0; s < SUB; s++) { const had = this.energy();
-      for (let i = 0; i < N; i++) { const j = i * 3, sp = hypot(v[j], v[j + 1], v[j + 2]), k = 1 - min(.5, G / TOP / TOP * sp * h); v[j + 1] -= G * h; for (let l = 0; l < 3; l++) { v[j + l] *= k; o[j + l] = p[j + l]; p[j + l] += v[j + l] * h; } }
+      for (let i = 0; i < N; i++) { const j = i * 3, /* 물에 잠긴 데는 물이 밀고 띄운다 */ wet = p[j + 1] < sea, w = wet ? STILL : W, sp = hypot(v[j] - w[0], v[j + 1] - w[1], v[j + 2] - w[2]), k = 1 - min(.5, G / TOP / TOP * (wet ? WATER / 1.2 : thin) * sp * h); v[j + 1] -= (wet ? 1 - WATER / 985 : 1) * G * h; for (let l = 0; l < 3; l++) v[j + l] = w[l] + (v[j + l] - w[l]) * k; /* 눈 속에서는 눈이 버틴다 */ if (g.snow?.c) { const u = hypot(v[j], v[j + 1], v[j + 2]), F = u > .01 ? g.snow.hold(p[j], p[j + 2], g.height(p[j], p[j + 2]) + .1 - p[j + 1], .06, u) : 0; if (F) { const s = max(0, 1 - F * INV[i] * h / u); for (let l = 0; l < 3; l++) v[j + l] *= s; } } for (let l = 0; l < 3; l++) { o[j + l] = p[j + l]; p[j + l] += v[j + l] * h; } }
       for (let r = 0; r < 2; r++) { BONE.forEach(([i, j], n) => this.pull(i, j, this.rest[n], this.rest[n])); for (const [i, j, a, b] of SPAN) this.pull(i, j, a, b); this.knee(HL, KL, AL); this.knee(HR, KR, AR); }
       FLESH.forEach(([i, j, t, r], n) => { const c = this.touch[n], a = i * 3, b = j * 3, A = 1 - t, B = t; c.on = false; for (let l = 0; l < 3; l++) q[l] = p[a + l] * A + p[b + l] * B; const d = g.gap(q, c.n, .2) - r; if (d >= 0) return; /* 너무 깊으면 한 번에 다 밀지 않는다 */ const w = i === j ? INV[i] : A * A * INV[i] + B * B * INV[j], push = min(-d, .12) / w; let vx = 0; const mv = [0, 0, 0]; for (let l = 0; l < 3; l++) { mv[l] = (p[a + l] - o[a + l]) * A + (p[b + l] - o[b + l]) * B; vx += (v[a + l] * A + v[b + l] * B) * c.n[l]; } c.on = true; c.vn = vx; const nn = mv[0] * c.n[0] + mv[1] * c.n[1] + mv[2] * c.n[2], tx = mv.map((m, l) => m - nn * c.n[l]), tl = hypot(...tx) || 1e-9, rub = min(1, RUB * push * w / tl) / w; const add = (e, k, im) => { for (let l = 0; l < 3; l++) p[e + l] += (c.n[l] * push - tx[l] * rub) * k * im; }; if (i === j) add(a, 1, INV[i]); else { add(a, A, INV[i]); add(b, B, INV[j]); } /* 이미 묻혀 있던 만큼은 자리만 옮긴다. 그러지 않으면 밀려난 빠르기로 튕겨 나간다 */ { const extra = push - max(0, -nn) / w; if (extra > 0) for (let l = 0; l < 3; l++) { o[a + l] += c.n[l] * extra * (i === j ? INV[i] : A * INV[i]); if (i !== j) o[b + l] += c.n[l] * extra * B * INV[j]; } } if (vx < -2.5) this.hits.push({ v: -vx, x: [...q], n: [...c.n] }); });
       for (let i = 0; i < N * 3; i++) v[i] = (p[i] - o[i]) / h;

@@ -29,9 +29,9 @@ const SIDE = [3, 3, 3, 0, 0, 3, 1, 1, 3, 2, 2, 3, 2, 2, 3];
 export function sleek(f, i) { const k = SIDE[i], o = f.open; return 1 - W.SLEEK * f.suit * f.puff * sqrt(k < 3 ? o[k] * (k < 2 ? f.zip[k] : 1) : (o[0] * f.zip[0] + o[1] * f.zip[1]) / 2); }
 /* 천이 받는 힘을 push(자리, 힘)로 준다. u: 몸이 맞는 바람, w: 도는 속도, dens(자리): 그 자리 유체의 밀도 */
 export function cloth(f, u, w, dens, push) {
-  const { sail: SAIL, full } = f.cut; for (let i = 0; i < SAIL.length; i++) {
+  const { sail: SAIL, full } = f.cut, Q = f.shear; for (let i = 0; i < SAIL.length; i++) {
     const { side, rear, p } = SAIL[i], { c, n, A } = f.sail[i], on = f.suit * (side < 2 ? f.zip[side] : 1); if (on * A < 1e-5) continue;
-    const x = u[0] - (w[1] * c[2] - w[2] * c[1]), y = u[1] - (w[2] * c[0] - w[0] * c[2]), z = u[2] - (w[0] * c[1] - w[1] * c[0]), sp = hypot(x, y, z) || 1e-9, k = .5 * dens(c) * on * sp, un = x * n[0] + y * n[1] + z * n[2], s = abs(un) / sp, co = sqrt(max(0, 1 - s * s));
+    let x = u[0] - (w[1] * c[2] - w[2] * c[1]), y = u[1] - (w[2] * c[0] - w[0] * c[2]), z = u[2] - (w[0] * c[1] - w[1] * c[0]); if (Q) { x += Q[0] * c[0] + Q[1] * c[1] + Q[2] * c[2]; y += Q[3] * c[0] + Q[4] * c[1] + Q[5] * c[2]; z += Q[6] * c[0] + Q[7] * c[1] + Q[8] * c[2]; } const sp = hypot(x, y, z) || 1e-9, k = .5 * dens(c) * on * sp, un = x * n[0] + y * n[1] + z * n[2], s = abs(un) / sp, co = sqrt(max(0, 1 - s * s));
     /* 덜 부푼 천은 늘어져 힘을 덜 받고 펄럭인다 */ const N = k * A * (.25 + .75 * f.puff) * normal(s, co) * (1 - (1 - W.WASH) * rear * co) * sp * (un < 0 ? -1 : 1), r = k * (A * W.RUB * 2 + full[side] * (1 - f.open[side]) * A / max(.02, full[side] * f.open[side]) * W.FLAP), d = W.LEAD * sqrt(A) * co / sp;
     /* 칸막이는 머리~발 쪽으로 서 있다. 그것을 가로지르는 바람만 막는다 */ let ex = n[2], ez = -n[0]; const el = hypot(ex, ez) || 1; ex /= el; ez /= el; const S = k * A * f.puff * W.SKIN * (x * ex + z * ez);
     /* 비스듬히 맞으면 힘이 바람이 드는 쪽에 걸린다 */ const X = c[0] - (x - un * n[0]) * d, Y = c[1] - (y - un * n[1]) * d, Z = c[2] - (z - un * n[2]) * d; push(X, Y, Z, n[0] * N, n[1] * N, n[2] * N, p); /* 스치는 힘과 옆을 막는 힘은 천 한가운데에 걸린다 */ push(c[0], c[1], c[2], x * r + ex * S, y * r, z * r + ez * S, p);

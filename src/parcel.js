@@ -2,7 +2,7 @@
    녹화는 1/1000m 와 정수로 바꾼 뒤 앞 장과의 차이만 적고 눌러 담는다. 1분이 110KB 에서 30KB 안팎이 된다 */
 import { FIT } from './plan.js'; import { WORLDS } from './worlds.js';
 const { min, max, round } = Math, clamp = (x, a, b) => min(b, max(a, x));
-/* 비행의 물리나 점수 셈이 바뀌어 옛 기록과 견줄 수 없게 되면 올린다. 리더보드는 같은 번호끼리만 줄 세운다 */ export const VER = 1;
+/* 비행의 물리나 점수 셈이 바뀌어 옛 기록과 견줄 수 없게 되면 올린다. 리더보드는 같은 번호끼리만 줄 세운다 */ export const VER = 2;
 /* tape.js 의 것과 같다(시험이 지킨다). 서버가 몸의 물리까지 싣지 않도록 여기 적는다 */ export const HZ = 20, WIDE = 6, FINE = 27, MM = 1000, /* 받아 주는 가장 많은 장 수(20분) */ LONGEST = 1200 * HZ + 1;
 const press = async (b, S, most = Infinity) => { const r = new Blob([b]).stream().pipeThrough(new S('gzip')).getReader(), o = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > most) { r.cancel().catch(() => {}); throw new Error('너무 큼'); } o.push(value); } const a = new Uint8Array(n); n = 0; for (const c of o) { a.set(c, n); n += c.length; } return a; };
 export async function pack({ n, P, Q }) {
@@ -18,10 +18,11 @@ export async function unpack(bytes, most = LONGEST) {
   for (let c = FINE - 1, m = 0; m < FINE; c = m++) { let a = 0; for (let i = 0; i < n; i++) Q[i * FINE + c] = a += get(); }
   if (k !== b.length) throw new Error('망가진 녹화'); return { n, P, Q };
 }
+const OLD = { lift: 0, hours: 6 };
 /* 밖에서 온 비행에서 아는 것만, 될 수 있는 값으로 골라 담는다. 비행이 아니면 null */
 export function proper(f) {
   if (!f || typeof f !== 'object' || !WORLDS.some(w => w.id === f.map)) return null; const num = (v, a, b, or = null) => Number.isFinite(v) ? clamp(v, a, b) : or, text = (v, n) => typeof v === 'string' ? v.replace(/[\p{C}]/gu, '').slice(0, n) : '', { from: p, set: s } = f; if (!Number.isFinite(f.t) || !Number.isFinite(p?.x) || !Number.isFinite(p.z) || !s || typeof s !== 'object') return null;
-  const set = { part: null }; for (const k in FIT) if (k !== 'spot') { if (!Number.isFinite(s[k])) return null; set[k] = clamp(s[k], ...FIT[k]); }
+  const set = { part: null }; for (const k in FIT) if (k !== 'spot') { /* 전선을 고르기 전의 비행에는 적혀 있지 않다. 그때는 전선이 없었다 */ const v = s[k] ?? OLD[k]; if (!Number.isFinite(v)) return null; set[k] = clamp(v, ...FIT[k]); }
   return { map: f.map, i: round(num(f.i, -1, 7, -1)), spot: text(f.spot, 24), from: { x: num(p.x, -9999, 9999), z: num(p.z, -9999, 9999), deg: num(p.deg, 0, 360, 0) }, set, high: num(f.high, ...FIT.high, 0), y: num(f.y, -500, 12000, 0), T: num(f.T, -80, 60, 0), date: text(f.date, 16), h: num(f.h, 0, 24, 0), suit: round(num(f.suit, 0, 9, 0)), size: num(f.size, 0, 500, 235), pilot: num(f.pilot, 0, 80, 36), mesh: num(f.mesh, 0, 3, .8), k: num(f.k, .3, 3, 1), t: num(f.t, 0, 7200), sum: round(num(f.sum, 0, 1e7, 0)), fast: num(f.fast, 0, 2000, 0), far: num(f.far, 0, 99999, 0), ratio: num(f.ratio, 0, 999, 0), near: num(f.near, 0, 900), at: num(f.at, 0, 2000), off: num(f.off, 0, 1200, 0) };
 }
 /* 닉네임. 같은 이름인지는 크기와 띄어쓰기를 빼고 본다 */

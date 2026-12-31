@@ -1,0 +1,33 @@
+/* 공기 속의 물. 수증기, 구름 방울(찬 데서는 얼음 알갱이), 비, 눈이 서로 바뀌고 떨어진다. 물은 사라지지 않는다: 준 만큼 다른 데가 는다.
+   구름의 자리를 정해 두지 않는다. 공기가 품을 수 있는 것보다 수증기가 많으면 맺히고, 맺히며 낸 열이 그 공기를 띄운다. 마른 데로 내려가면 다시 날아간다.
+   숫자는 모두 방울과 눈송이에서 잰 것이다: 모여 떨어지기 시작하는 빽빽함과 빠르기(Kessler 1969), 떨어지는 빠르기와 마르는 빠르기(Klemp·Wilhelmson 1978), 눈송이(Lin 등 1983) */
+const { max, min, exp, sqrt } = Math;
+/* 맺히고 어는 열(J/kg), 공기의 비열, 수증기의 기체상수 */ export const LV = 2.5e6, LF = 3.34e5, CP = 1005, RV = 461.5;
+/* 그 기온에서 다 찬 수증기의 압력(hPa). 물 위와 얼음 위. 0.1도마다 미리 셈한다 */ const T0 = -80, NT = 1400, water = T => 6.112 * exp(17.67 * T / (T + 243.5)), ice = T => 6.112 * exp(22.46 * T / (T + 272.62)), EW = Float64Array.from({ length: NT + 1 }, (_, i) => water(T0 + i / 10)), EI = Float64Array.from({ length: NT + 1 }, (_, i) => ice(min(0, T0 + i / 10)));
+const read = (E, T) => { const x = (T < T0 ? 0 : T > T0 + NT / 10 - .1 ? NT - 1 : (T - T0) * 10), i = x | 0; return E[i] + (E[i + 1] - E[i]) * (x - i); };
+/* 구름 가운데 얼음인 몫. 0도 아래로도 한동안은 얼지 않은 방울이다 */ export const frozen = T => T >= 0 ? 0 : T <= -20 ? 1 : -T / 20;
+/* 그 기온과 압력의 공기 1kg 이 품을 수 있는 수증기(kg) */ export const full = (T, p) => { const f = frozen(T), e = f ? read(EW, T) * (1 - f) + read(EI, T) * f : read(EW, T); return .622 * e / (p - e); };
+/* 가만한 공기에서 떨어지는 빠르기(m/s). c: 공기 1m³ 에 든 것(kg). 굵어질수록 빠르고, 옅은 공기에서 더 빠르다 */
+export const rainFall = (c, rho) => c > 1e-9 ? 36.34 * (c * 1e-3) ** .1364 * sqrt(1.2 / rho) : 0, /* 젖은 눈송이는 뭉쳐서 빨리 떨어진다 */ snowFall = (c, rho, T) => c > 1e-9 ? min(1.6, 2.7 * c ** .11) * sqrt(1.2 / rho) * (T > -1 ? 1 + .9 * min(1, (T + 1) / 2) : 1) : 0;
+/* 햇빛이 1kg/m² 의 물을 지나며 흩어지는 정도(m²/kg). 잘게 나뉠수록 많이 가린다: 3 ÷ (2 × 밀도 × 반지름). 구름 방울 0.01mm, 구름 속 얼음 0.03mm, 눈송이, 빗방울 */ export const DIM = [150, 55, 12, 1.2];
+/* 칸들의 물을 dt 초 동안 바꾼다. o: { list 트인 칸, SY 한 층의 칸 수, b 띄우는 가속(m/s²), v 수증기, c 구름, r 비, s 눈(모두 공기 1kg 에 든 kg), Tb p rho 층마다의 기온(도) 압력(hPa) 밀도, hy 층의 높이, open 트였는가, HOT, inR inS 천장 위에서 떨어져 드는 것(kg/m²/s), outR outS 땅에 닿은 것(칸마다 kg/m², 더해 간다), R S 흐름을 적어 둘 자리 } */
+export function brew(o, dt) {
+  const { list, SY, b, v, c, r, s, Tb, p, rho, hy, open, HOT, R, S, inR = 0, inS = 0, outR, outS } = o;
+  for (let i = 0; i < list.length; i++) {
+    const n = list[i], j = n / SY | 0, P = p[j], D = rho[j]; let T = Tb[j] + b[n] * HOT; const had = T;
+    /* 맺히기와 날아가기. 맺히며 데워지면 더 품을 수 있게 되므로 그만큼 덜 맺힌다 */ { const f = full(T, P), k = f * LV * LV / (CP * RV * (T + 273.15) ** 2); let d = (v[n] - f) / (1 + k); if (d < -c[n]) d = -c[n]; v[n] -= d; c[n] += d; T += d * (LV + LF * frozen(T)) / CP; }
+    let w = c[n], rn = r[n], sn = s[n]; const f = frozen(T);
+    if (w > 0) { /* 모여서 떨어지기 */ const warm = w * (1 - f), cold = w * f; let a = warm > 7e-4 ? 1e-3 * (warm - 7e-4) * dt : 0; /* 떨어지는 것이 쓸어 담기 */ a += 2.2 * warm * max(0, rn) ** .875 * dt; if (a > warm * .8) a = warm * .8; /* 찬 구름: 얼음이 이웃한 방울의 물을 빼앗아 금세 눈송이가 된다 */ let g = (cold > 5e-5 ? 1.2e-3 * (cold - 5e-5) : 0) * dt + 2 * w * max(0, sn) ** .875 * (T < 0 ? 1 : .3) * dt + (T < 0 && T > -20 ? warm * cold / (w + 1e-9) * 6e-4 * dt : 0); if (g > w * .7) g = w * .7; if (a + g > w) g = w - a; w -= a + g; rn += a; sn += g; T += g * (1 - f) * LF / CP; }
+    /* 마른 공기에서 떨어지며 날아가기 */ if (rn > 1e-8 || sn > 1e-8) { const q = full(T, P), dry = 1 - v[n] / q; if (dry > 0) { if (rn > 1e-8) { const m = D * rn; let e = dry * (1.6 + 124.9 * (m * 1e-3) ** .2046) * (m * 1e-3) ** .525 / (5.4e5 + 2.55e6 / (P * q)) * 1e3 / D * dt; if (e > rn) e = rn; if (e > q * dry * .5) e = q * dry * .5; rn -= e; v[n] += e; T -= e * LV / CP; } if (sn > 1e-8) { let e = dry * sn * 4e-4 * (T < 0 ? exp(T / 12) : 1) * dt * 2; if (e > sn) e = sn; if (e > q * dry * .3) e = q * dry * .3; sn -= e; v[n] += e; T -= e * (LV + LF) / CP; } } }
+    /* 녹기와 얼기. 눈송이는 0도 아래로 몇백 미터를 더 내려와서야 다 녹는다 */ if (T > 0 && sn > 0) { let m = sn * T * 2.6e-3 * dt; if (m > sn) m = sn; if (m > T * CP / LF) m = T * CP / LF; sn -= m; rn += m; T -= m * LF / CP; } else if (T < -8 && rn > 0) { const m = rn * min(1, -T / 40 * dt * .02); rn -= m; sn += m; T += m * LF / CP; }
+    c[n] = w; r[n] = rn; s[n] = sn; b[n] += (T - had) / HOT; R[n] = rn > 0 ? rainFall(D * rn, D) : 0; S[n] = sn > 0 ? snowFall(D * sn, D, T) : 0;
+  }
+  /* 떨어지기. 위 칸부터: 위에서 온 만큼 더하고 아래로 간 만큼 뺀다. 떨어진 뒤의 양으로 셈해서, 한 걸음에 한 칸보다 멀리 떨어져도 모자라지 않는다 */ for (let i = list.length - 1; i >= 0; i--) { const n = list[i], j = n / SY | 0, k = dt / (rho[j] * hy), last = !(n + SY < b.length - SY && open[n + SY]), R1 = last ? inR : R[n + SY], S1 = last ? inS : S[n + SY], wr = R[n], ws = S[n]; if (R1 === 0 && S1 === 0 && wr === 0 && ws === 0) continue; r[n] = (r[n] + R1 * k) / (1 + wr * dt / hy); s[n] = (s[n] + S1 * k) / (1 + ws * dt / hy); R[n] = rho[j] * wr * r[n]; S[n] = rho[j] * ws * s[n]; if (!open[n - SY]) { outR[n % SY] += R[n] * dt; outS[n % SY] += S[n] * dt; } }
+}
+/* 땅 위 9km 까지의 기둥 하나를 오래 두어 본다. 큰 구름은 이 맵보다 훨씬 넓으므로, 바람이 불어오는 쪽의 구름도 여기와 같다고 본다. lift: 저기압과 전선이 공기를 밀어 올리는 빠르기(m/s). 이것이 눈비의 원인이다
+   T(z) p(z): 기온과 압력, q(z): 그날의 수증기. 돌려주는 것은 높이마다의 { v c r s }와, 그 높이를 지나 떨어지는 양 */
+export function column({ T, p, q, rho, z0, lift = 0 }, hours = 3) {
+  const dz = 100, N = 90, SY = 1, L = N + 2, F = () => new Float64Array(L), Tb = F(), P = F(), D = F(), v = F(), c = F(), r = F(), s = F(), b = F(), base = F(), R = F(), S = F(), open = new Uint8Array(L), list = [], up = F(), outR = [0], outS = [0]; for (let j = 0; j < L; j++) { const z = z0 + (j - .5) * dz; Tb[j] = T(z); P[j] = p(z); D[j] = rho(z); base[j] = v[j] = min(q(z), full(Tb[j], P[j])); open[j] = j > 0 && j <= N ? 1 : 0; if (open[j]) list.push(j); /* 땅에서 멈추고 가운데 높이에서 가장 빠르다 */ up[j] = lift * Math.sin(Math.PI * min(1, max(0, (z - z0) / 9000)) ** .8); }
+  const dt = 10, o = { list, SY, b, v, c, r, s, Tb, p: P, rho: D, hy: dz, open, HOT: 1, R, S, outR, outS }; if (lift > 0) for (let t = 0; t < hours * 3600; t += dt) { /* 떠오른 공기는 식는다. 찬 데서 맺힌 만큼만 남기고, 기온과 수증기는 그날의 것으로 되돌아온다(옆에서 새 공기가 밀려든다) */ for (const j of list) { b[j] -= 9.76e-3 * up[j] * dt; v[j] += up[j] * dt * (base[j - 1] - base[j]) / dz; } brew(o, dt); for (const j of list) { b[j] += up[j] * dt * (Tb[j - 1] - Tb[j]) / dz; b[j] *= 1 - dt / 1800; v[j] += (base[j] - v[j]) * dt / 1800; } if (t >= hours * 3600 - 3600) { /* 마지막 한 시간에 내린 것이 그날의 양이다 */ } else { outR[0] = outS[0] = 0; } }
+  const at = A => z => { const x = max(1, min(N, (z - z0) / dz + .5)), i = x | 0; return A[i] + (A[min(N, i + 1)] - A[i]) * (x - i); }; return { v: at(base), c: at(c), r: at(r), s: at(s), R: at(R), S: at(S), /* 한 시간에 땅에 내리는 비와 눈(mm) */ rate: [outR[0], outS[0]], /* z 위에 남은 구름이 햇빛을 가리는 정도 */ shade: z => { let t = 0; for (const j of list) if (z0 + (j - .5) * dz > z) { const f = frozen(Tb[j]); t += D[j] * dz * (c[j] * (DIM[0] * (1 - f) + DIM[1] * f) + s[j] * DIM[2] + r[j] * DIM[3]); } return t; } };
+}

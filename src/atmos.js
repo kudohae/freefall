@@ -5,7 +5,7 @@ const F = `precision highp float;varying vec2 u;uniform vec3 sun;uniform float v
 /* 공기가 끝나는 데까지. 큰 수끼리 빼면 자리가 모자라 곱으로 바꾸어 뺀다 */ float reach(vec3 p,vec3 d){float b=dot(p,d),r=length(p),c=(r-Ra)*(r+Ra);return -b+sqrt(max(0.,b*b-c));}
 void main(){float el=max(.004,(u.y-.5)*PI),a=(u.x-.5)*2.*PI;vec3 o=vec3(0.,Re+600.,0.),d=vec3(cos(a)*cos(el),sin(el),sin(a)*cos(el)),R=vec3(0.),M=vec3(0.);float L=reach(o,d),mu=dot(d,sun),pr=3./(16.*PI)*(1.+mu*mu),pm=3./(8.*PI)*((1.-g*g)*(1.+mu*mu))/((2.+g*g)*pow(1.+g*g-2.*g*mu,1.5)),nr=0.,nm=0.,was=0.;
  for(int k=0;k<20;k++){float e=float(k+1)/20.,t1=L*e*e,t=(was+t1)*.5,ds=t1-was;was=t1;vec3 p=o+d*t;float h=length(p)-Re,hr=exp(-h/8000.)*ds,hm=exp(-h/1200.)*ds;nr+=hr;nm+=hm;float l=reach(p,sun)/8.,lr=0.,lm=0.;for(int q=0;q<8;q++){float s=max(0.,length(p+sun*l*(float(q)+.5))-Re);lr+=exp(-s/8000.)*l;lm+=exp(-s/1200.)*l;}vec3 see=exp(-(bR*(nr+lr)+bM*1.1*(nm+lm)+oz*(nr+lr)));R+=see*hr;M+=see*hm;}
- vec3 c=min(vec3(9.),20.*(R*bR*pr*1.25+M*bM*pm));/* 두꺼운 구름을 지난 빛은 여러 번 튀며 고루 섞여 빛깔을 잃는다 */ gl_FragColor=vec4(mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),veil),1.);}`;
+ vec3 c=min(vec3(9.),20.*(R*bR*pr*1.25+M*bM*pm));/* 두꺼운 구름을 지난 빛은 여러 번 튀며 고루 섞여 빛깔을 잃는다 */ gl_FragColor=vec4(mix(c,dot(c,vec3(.2126,.7152,.0722))*vec3(.93,.99,1.07),veil),1.);}`;
 export class Dome {
   /* wide: 하늘을 펼친 그림의 가로 칸 수 */
   constructor(gl, sun, wide = 512) {
@@ -19,7 +19,7 @@ export class Dome {
   free() { this.to.dispose(); this.quad.geometry.dispose(); this.quad.material.dispose(); this.env?.dispose(); this.pm?.dispose(); }
 }
 /* 그 해의 하늘 한 장. 값을 읽을 수 있는 그림으로 준다 */
-export function atmosphere(gl, sun) {
-  const W = 1024, H = W / 2, d = new Dome(gl, sun, W), D = new Uint16Array(W * H * 4); d.paint(); gl.readRenderTargetPixels(d.to, 0, 0, W, H, D); d.free();
+export function atmosphere(gl, sun, veil = 0) {
+  const W = 1024, H = W / 2, d = new Dome(gl, sun, W), D = new Uint16Array(W * H * 4); d.veil.value = veil; d.paint(); gl.readRenderTargetPixels(d.to, 0, 0, W, H, D); d.free();
   const t = new T.DataTexture(D, W, H, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.colorSpace = T.LinearSRGBColorSpace; t.minFilter = t.magFilter = T.LinearFilter; t.wrapS = T.RepeatWrapping; t.needsUpdate = true; return t;
 }

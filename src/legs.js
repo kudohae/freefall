@@ -1,6 +1,6 @@
 /* 땅이 몸에 하는 일. 다리는 발이 닿는 땅을, 낼 수 있는 힘만큼, 미끄러지지 않을 만큼만 민다.
    서기, 달리기, 뛰기, 착지, 끝에서 떨어지기가 모두 이 한 힘에서 나온다. 두 발이 번갈아 디디는 힘은 평균으로 본다 */
-import { G, MASS, NQ, LO, HI, LIMB } from './body.js';
+import { G, NQ, LO, HI, LIMB } from './body.js';
 const { hypot, sqrt, sin, cos, min, max, abs, PI, floor } = Math, clamp = (x, a, b) => min(b, max(a, x));
 /* 엉덩이에서 발목까지 가장 길 때, 발바닥 두께, 발끝으로 섰을 때, 몸 좌표에서 엉덩이의 자리 */
 const SHIN = .845, SOLE = .07, TOE = .18, HIP = -.52;
@@ -30,7 +30,7 @@ export class Legs {
     const { F, T, hands: A } = this, { R, x, v, f0: f } = b, lift = max(0, this.lift - F[1]) / 2; for (let i = 0; i < 2; i++) { const j = 9 + i * 9, r = turn(R, [f.a[j] - f.com[0], f.a[j + 1] - f.com[1], f.a[j + 2] - f.com[2]]), h = x[1] + r[1] - g.bed(x[0] + r[0], x[2] + r[2], x[1] + r[1]); if (h > ARM || h < 0) continue; const l = r[0] * r[0] + r[2] * r[2] + .01, N = clamp(lift + ((want[2] - T[2]) * r[0] - (want[0] - T[0]) * r[2]) / l * .6, 0, PALM * clamp(1 - v[1] / 2, 0, 1)); A[i] = N; F[1] += N; T[0] -= r[2] * N; T[2] += r[0] * N; }
   }
   feet(b, g, I, want) {
-    const { F, T, hip: H, n } = this, { R, x, v } = b; if (I.big && !this.was) this.leap = true; this.was = I.big; if (!this.touch) { this.leap = false; return; }
+    const { F, T, hip: H, n } = this, { R, x, v, m: MASS } = b; if (I.big && !this.was) this.leap = true; this.was = I.big; if (!this.touch) { this.leap = false; return; }
     const rise = -(n[0] * v[0] + n[2] * v[2]) / n[1], h = H[1] - this.p[1], vy = v[1] - rise; /* 일어설 때는 발이 땅을 놓치지 않을 만큼만 빠르게 */ const up = this.tall - h; let N = MASS * (G + 2 * KH * (min(KH / 2 * up, sqrt(G * max(0, up))) - vy));
     /* 뛰기: 남은 길이로 모자라면 먼저 굽혀 길이를 벌고, 넉넉해지면 끝까지 민다 */
     if (this.leap) { const a = PRESS * (1 - JUMP / 2 / QUICK) / MASS - G; if (vy >= JUMP) { this.leap = false; N = 0; } else N = vy > 0 || vy * vy / 2 + a * (REACH - h) >= JUMP * JUMP / 2 ? HOLD : 0; }
@@ -41,7 +41,7 @@ export class Legs {
     /* 옆으로 미는 힘으로 다 채울 수 없으면, 모자란 돌림힘이 줄어드는 만큼 더 세게 또는 살살 디딘다 */
     const top = MASS * SIDE, off = m => hypot(want[2] - rx * m, -want[0] - rz * m) / e; if (off(N) > top) { const to = clamp((want[2] * rx - want[0] * rz) / (rx * rx + rz * rz + 1e-6), 0, power(vy)); let lo = 0, hi = 1; if (off(to) < top) for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (off(N + (to - N) * m) > top) lo = m; else hi = m; } N += (to - N) * hi; }
     const l = max(1, off(N) / top); fx = (want[2] - rx * N) / e / l; fz = (-rz * N - want[0]) / e / l;
-    /* 땅은 밀기만 하고, 마찰보다 세게는 붙잡지 못한다 */ const on = fx * n[0] + N * n[1] + fz * n[2]; if (on <= 0) return; let tx = fx - on * n[0], ty = N - on * n[1], tz = fz - on * n[2]; const t = hypot(tx, ty, tz), s = t > GRIP * on ? GRIP * on / t : 1; F[0] = on * n[0] + tx * s; F[1] = on * n[1] + ty * s; F[2] = on * n[2] + tz * s;
+    /* 땅은 밀기만 하고, 마찰보다 세게는 붙잡지 못한다 */ const on = fx * n[0] + N * n[1] + fz * n[2]; if (on <= 0) return; let tx = fx - on * n[0], ty = N - on * n[1], tz = fz - on * n[2]; const t = hypot(tx, ty, tz), hold = GRIP * (g.grip?.(c[0], c[1]) ?? 1), s = t > hold * on ? hold * on / t : 1; F[0] = on * n[0] + tx * s; F[1] = on * n[1] + ty * s; F[2] = on * n[2] + tz * s;
     T[0] = -e * F[2] - rz * F[1]; T[2] = rx * F[1] + e * F[0]; T[1] = rz * F[0] - rx * F[2] + clamp(want[1], -.12 * on, .12 * on);
   }
   /* 땅을 디딜 때의 자세. 발은 앞뒤로 번갈아, 팔은 반대로 */
@@ -65,8 +65,8 @@ export function balance(R, Rt, spin, k, most, twist) {
 /* 몸의 다른 곳이 땅에 닿을 때. 몸통은 단단히 막히고, 팔다리는 근육만큼만 버틴다. 닿을 곳을 미리 보므로 아무리 빨라도 뚫지 않는다 */
 const HARD = 1e9, SPOTS = [[0, 1, .1, HARD], [0, 0, .08, HARD], [1, 1, .1, HARD], [1, 0, .1, HARD], [2, 0, .1, HARD], ...[3, 6].flatMap(i => [[i, 0, .06, HARD], [i, 1, .04, 1], [i + 1, 1, .04, 1], [i + 2, 1, .02, 1]]), ...[9, 12].flatMap(i => [[i, 0, .08, HARD], [i, 1, .05, 2], [i + 1, 1, .04, 2]])], RUB = .4;
 export function contacts(b, g, dt, f, arm, leg) {
-  const { x, v, R, w } = b, P = b.knock, W = turn(R, w), list = []; P.fill(0); for (const [i, end, rad, cap] of SPOTS) { /* 디디는 발은 다리의 힘이 이미 맡고 있다 */ if (b.legs.touch && (i === 10 || i === 13)) continue;
-    const o = end ? f.b : f.a, r = turn(R, [o[i * 3] - f.com[0], o[i * 3 + 1] - f.com[1], o[i * 3 + 2] - f.com[2]]), p = [x[0] + r[0], x[1] + r[1], x[2] + r[2]], V = [v[0] + W[1] * r[2] - W[2] * r[1], v[1] + W[2] * r[0] - W[0] * r[2], v[2] + W[0] * r[1] - W[1] * r[0]], n = [0, 0, 0], far = g.gap(p, n), m = [0, 0, 0], firm = g.pad?.(p, rad, m); let gap; /* 푹신한 것은 정해진 힘까지만 버티며 눌린다 */ if (firm) list.push({ i, r, n: m, j: 0, t: [0, 0, 0], top: firm * dt, least: 0 });
+  const { x, v, R, w, m: MASS } = b, P = b.knock, W = turn(R, w), list = [], rub = g.rub?.(x[0], x[2]) ?? RUB; P.fill(0); for (const [i, end, rad, cap] of SPOTS) { /* 디디는 발은 다리의 힘이 이미 맡고 있다 */ if (b.legs.touch && (i === 10 || i === 13)) continue;
+    const o = end ? f.b : f.a, r = turn(R, [o[i * 3] - f.com[0], o[i * 3 + 1] - f.com[1], o[i * 3 + 2] - f.com[2]]), p = [x[0] + r[0], x[1] + r[1], x[2] + r[2]], V = [v[0] + W[1] * r[2] - W[2] * r[1], v[1] + W[2] * r[0] - W[0] * r[2], v[2] + W[0] * r[1] - W[1] * r[0]], n = [0, 0, 0], far = g.gap(p, n), m = [0, 0, 0], firm = g.pad?.(p, rad, m, V); let gap; /* 푹신한 것은 정해진 힘까지만 버티며 눌린다 */ if (firm) list.push({ i, r, n: m, j: 0, t: [0, 0, 0], top: firm * dt, least: 0 });
     if (far > 0) { const d = V.map(k => k * dt), t = g.sweep(p, d, true); if (t >= 0) { g.gap(p.map((k, i) => k + d[i] * t), n); gap = max(0, -(d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) * t) - rad; } } if (gap === undefined) { if (far > rad * 8) continue; gap = far - rad; if (gap > 0 && V[0] * n[0] + V[1] * n[1] + V[2] * n[2] > -gap / dt) continue; }
     list.push({ i, r, n, j: 0, t: [0, 0, 0], top: cap === HARD ? HARD : (cap === 1 ? arm : leg) * dt, least: gap > 0 ? -gap / dt : min(1.2, -gap * .15 / dt) });
   } if (!list.length) return false;
@@ -74,7 +74,7 @@ export function contacts(b, g, dt, f, arm, leg) {
   for (const c of list) c.k = soft(c, c.n);
   for (let l = 0; l < 10; l++) for (const c of list) {
     let V = vel(c), vn = V[0] * c.n[0] + V[1] * c.n[1] + V[2] * c.n[2]; const j = clamp(c.j + (c.least - vn) * c.k, 0, c.top), dj = j - c.j; c.j = j; if (dj) add(c, c.n.map(k => k * dj)); if (!c.j && !hypot(...c.t)) continue;
-    V = vel(c); vn = V[0] * c.n[0] + V[1] * c.n[1] + V[2] * c.n[2]; const s = V.map((k, i) => k - vn * c.n[i]), sp = hypot(...s); if (sp < 1e-6) continue; const u = s.map(k => k / sp), m = soft(c, u) * sp, t = c.t.map((k, i) => k - u[i] * m), q = hypot(...t), lim = RUB * c.j, z = q > lim ? lim / q : 1, nt = t.map(k => k * z), J = nt.map((k, i) => k - c.t[i]); c.t = nt; add(c, J);
+    V = vel(c); vn = V[0] * c.n[0] + V[1] * c.n[1] + V[2] * c.n[2]; const s = V.map((k, i) => k - vn * c.n[i]), sp = hypot(...s); if (sp < 1e-6) continue; const u = s.map(k => k / sp), m = soft(c, u) * sp, t = c.t.map((k, i) => k - u[i] * m), q = hypot(...t), lim = rub * c.j, z = q > lim ? lim / q : 1, nt = t.map(k => k * z), J = nt.map((k, i) => k - c.t[i]); c.t = nt; add(c, J);
   }
   for (const c of list) { const J = back(R, ...c.n.map((k, i) => (k * c.j + c.t[i]) / dt)); for (let k = 0; k < 3; k++) P[c.i * 3 + k] += J[k]; } const lw = back(R, ...W); for (let k = 0; k < 3; k++) w[k] = lw[k]; return true;
 }

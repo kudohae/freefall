@@ -1,21 +1,25 @@
 /* 바람은 화면과 따로 푼다. 받은 씨앗과 땅(H: 칸마다 잰 높이)으로 5초 간격의 장면을 차례로 만들어 보낸다 */
-import { Flow, Mould, day, STEP } from './flow.js'; import { Ground } from './ground.js';
+import { Flow, Mould, day, STEP, WAY } from './flow.js'; import { pack } from './halves.js'; import { Ground } from './ground.js'; import { Past, Skin } from './past.js'; import { thin } from './coat.js'; import { sweep, slab, run as rush, settle } from './slide.js';
 /* 바람이 자리를 잡도록 미리 이만큼(걸음) 불게 한다 */ export const WARM = 60;
-export function open({ near, far, info, sun, seed, box, H, D = day(seed), mould }, on = () => {}) { const g = H || mould ? null : new Ground(near, far, info), f = new Flow((x, z) => g.height(x, z), sun, D, box, H, mould); for (let i = 0; i < WARM; i++) { f.step(STEP); on(i + 1); } return f; }
+export function open({ near, far, info, sun, seed, box, H, pond, D = day(seed), mould }, on = () => {}) { const g = H || mould ? null : new Ground(near, far, info), f = new Flow((x, z) => g.height(x, z), sun, D, box, H, mould ?? (H ? new Mould(H, box, 1, pond) : undefined)); for (let i = 0; i < WARM; i++) { f.step(STEP); on(i + 1); } return f; }
 /* 어림한 바람: 두 배 성긴 칸을 큰 걸음(초)으로 같은 시간만큼 불게 한다. 0.13초쯤 걸린다. 앞의 바람에서 이어 불게 하면 더 빠를 것 같지만 진짜 바람과 달라진다(상관 0.8 이 0.5 로) */ const LONG = 15;
 /* 부탁을 받는 쪽. 보내는 것: [장면 번호, 장면, id], 처음 두 장면이 나올 때까지는 푼 만큼 [null, 0~1, id], 어림한 장면 ['draft', 장면, id].
    한 산에 일꾼 하나다. 날씨가 바뀌면(seed 가 든 부탁) 풀던 것을 버리고 새로 푼다. 산의 모양은 다시 만들지 않는다.
    draft 를 바라면 어림한 바람부터 보낸다. 어림하는 동안 온 새 부탁은 그것을 마친 뒤에 듣는다. 그래야 슬라이더를 끄는 동안에도 바람이 계속 나온다
    soon(f): 그 사이에 온 부탁을 들은 뒤 이어서 한다 */
 export function serve(post, soon = f => f()) {
-  let land = null, fine = null, rough = null, job = null, id, want = 0, busy = false; const all = WARM + 2;
-  function* work({ id, seed, D = day(seed), sun, draft }) {
-    const say = (n, s) => post([n, s, id], s.buffer ? [s.buffer] : []);
-    if (draft) { rough ||= new Mould(land.H, land.box, 2); const f = new Flow(null, sun, D, land.box, null, rough); for (let i = 0; i < WARM * STEP / LONG; i++) f.step(LONG); say('draft', f.shot()); yield; }
-    fine ||= new Mould(land.H, land.box); yield; const f = new Flow(null, sun, D, land.box, null, fine); yield; for (let i = 0; i < WARM; i++) { f.step(STEP); say(null, (i + 1) / all); yield; }
-    for (let n = -1; ;) { while (n < want) { if (++n) f.step(STEP); say(n, f.shot()); if (!n) say(null, (WARM + 1) / all); yield; } busy = false; yield; }
+  let land = null, /* 10m 칸의 땅. 눈을 셈하는 데 쓴다 */ plain = null, fine = null, rough = null, job = null, id, want = 0, busy = false; const all = WARM + 2;
+  /* 지난날의 날씨가 쌓은 눈. 산마다 하나 */ let past = null; const before = p => { past ||= new Past(thin(plain), plain.half, plain.id); return past.guess(p); }, snow = (c, id) => { const s = c.show(), [k, any] = c.dusty(); let snowy = false; for (let i = 1; i < s.length && !snowy; i += 4) snowy = s[i] > 12; post(['coat', s, id, c.W, k, any, snowy], [s.buffer, k.buffer]); };
+  /* 지금 풀고 있는 땅 */ let live = null;
+  function* work({ id, seed, D = day(seed), sun, draft, past: P }) {
+    let f;     const say = (n, s, g) => post(g ? [n, s, id, g] : [n, s, id], s.buffer ? g ? [s.buffer, g.buffer] : [s.buffer] : []), /* 같은 장면을 그림카드가 읽을 꼴로도 보낸다 */ show = n => { const s = f.shot(); const g = pack(s, WAY, [0, 1, 2, 3]); if (!f.water) { say(n, s, g); return; } /* 물은 그림카드가 읽을 꼴로만 보낸다. 몸도 그것을 읽는다 */ const w = f.drench(); post([n, s, id, g, w], [s.buffer, g.buffer, w.buffer]); };
+    if (draft) { rough ||= new Mould(land.H, land.box, 2, land.pond, land.wood); const f = new Flow(null, sun, D, land.box, null, rough); for (let i = 0; i < WARM * STEP / LONG; i++) f.step(LONG); say('draft', f.shot()); yield; }
+    fine ||= new Mould(land.H, land.box, 1, land.pond, land.wood); yield; f = new Flow(null, sun, D, land.box, null, fine); yield; let ground = live = null; if (P && plain) { /* 먼저 지난 몇 달을 겪게 하고, 전선이 머문 시간은 바람이 자리를 잡은 뒤에 진짜 바람으로 겪는다 */ before({ ...P, lift: 0, hours: 0, n: P.n - Math.floor(P.hours / 24) }); yield; ground = live = new Skin(f, past, { ...P, sun }); ground.sound = D.sound; ground.lend(); yield; }
+    for (let i = 0; i < WARM; i++) { f.step(STEP); if (ground && i === WARM >> 1) ground.look(); say(null, (i + 1) / all * (ground ? .85 : 1)); yield; } if (ground) { ground.look(); let i = 0; for (const _ of ground.before(P.hours)) { say(null, .85 + .13 * ++i / 10); yield; } ground.lend(); snow(ground.coat, id); }
+    for (let n = -1; ;) { while (n < want) { if (++n) { f.step(STEP); if (ground) tend(ground, n); } show(n); if (!n) say(null, (WARM + 1) / all); yield; } busy = false; yield; }
   }
+  /* 나는 동안의 땅. 장면마다 바람이 하는 일을 하고, 열과 물은 네 장면(20초)에 한 번 셈한다 */ const tend = (g, n) => { g.look(); settle(g.coat, STEP); g.blow(STEP); if (n % 4 === 0) { g.run(STEP * 4); /* 비탈이 견디지 못한 판이 있으면 눈사태가 난다. 작은 것은 소리 없이 흘러내린다 */ for (const s of sweep(g.coat)) post(['slide', s, id]); g.coat.slough(); g.lend(); } if (n % 2 === 0) snow(g.coat, id); };
   const take = o => { id = o.id; job = work(o); }, run = () => { while (busy) { job.next(); if (busy && soon.later) { soon(run); return; } } };
-  return o => { if (o.H) { land = o; fine = rough = null; } if (o.seed !== undefined) take(o); else if (o.id !== id) return; want = o.want; if (busy) return; busy = true; run(); };
+  return o => { if (o.plain) { plain = o.plain; past = null; return; } if (o.H) { land = o; fine = rough = null; } /* 눈만 묻는다. 출정 화면에서 날씨를 고르는 동안이다 */ /* 비탈을 밟았다. 사람의 무게가 약한 판을 끊을 수 있다 */ if (o.tread) { if (live && o.id === id) { const c = live.coat, i = Math.floor((o.tread[0] + c.half) / c.w), j = Math.floor((o.tread[1] + c.half) / c.w); if (i >= 0 && j >= 0 && i < c.W && j < c.W) { const L = slab(c, j * c.W + i, o.tread[2]); if (L.length) { post(['slide', rush(c, L), id]); snow(c, id); } } } return; } /* 몸이 가지를 건드렸다. 그 나무의 눈이 땅으로 떨어진다. 칸 20m 가운데 수관 하나가 20m² 다 */ if (o.brush) { if (live && o.id === id) { const c = live.coat, k = Math.floor((o.brush[1] + c.half) / c.w) * c.W + Math.floor((o.brush[0] + c.half) / c.w), g = c.C[k] * 20 / (c.w * c.w); if (g > 0) { const m = g * .75 * c.D[k] / 255; c.C[k] -= g; c.R[k] = (c.S[k] + m) / (c.S[k] / c.R[k] + m / 220); c.S[k] += m; } } return; } if (o.ask) { snow(before(o.ask), o.id); return; } if (o.seed !== undefined) take(o); else if (o.id !== id) return; want = o.want; if (busy) return; busy = true; run(); };
 }
 if (typeof self !== 'undefined' && self.postMessage && typeof document === 'undefined') { const c = new MessageChannel(), soon = f => { c.port1.onmessage = f; c.port2.postMessage(0); }; soon.later = true; const f = serve((m, own) => self.postMessage(m, own), soon); self.onmessage = e => f(e.data); }

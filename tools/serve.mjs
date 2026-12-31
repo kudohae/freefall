@@ -1,0 +1,3 @@
+/* 게임을 이 컴퓨터에서만 연다. node tools/serve.mjs → http://localhost:8471/index.html . 값을 잴 때 쓴다(tools/frames.js) */
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; const R = path.resolve(import.meta.dirname, '..');
+http.createServer((q, r) => { const f = path.resolve(R, '.' + decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(R + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript' }[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r); }).listen(8471, '127.0.0.1');

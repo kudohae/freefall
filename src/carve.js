@@ -1,5 +1,5 @@
 /* 맵 하나를 풀고, 깎고, 칠한다. 오래 걸려서 화면과 따로 돈다. 1 이 1km 다 */
-import { inflate } from './atlas.js'; import { sheet } from './earth.js';
+import { inflate } from './atlas.js'; import { sheet, earth } from './earth.js'; import { sow, plots, PLOT, WOODS } from './grove.js'; import { WORLDS } from './worlds.js';
 const { min, max, sin, hypot, round, floor, abs } = Math, clamp = (x, a, b) => min(b, max(a, x)), mix = (a, b, t) => a + (b - a) * t, N = 700, W = 2048;
 /* 부드러운 얼룩. 칸마다의 값을 미리 뽑아 둔다 */
 function soft(x0, x1, y0, y1) { const a = floor(x0), b = floor(y0), w = floor(x1) - a + 2, V = new Float32Array(w * (floor(y1) - b + 2)); for (let k = 0; k < V.length; k++) { const s = sin((a + k % w) * 12.9898 + (b + floor(k / w)) * 78.233) * 43758.5453; V[k] = s - floor(s); } return (x, y) => { const i = floor(x), j = floor(y), f = x - i, h = y - j, k = (j - b) * w + i - a, p = f * f * (3 - 2 * f), q = h * h * (3 - 2 * h); return mix(mix(V[k], V[k + 1], p), mix(V[k + w], V[k + w + 1], p), q); }; }
@@ -17,4 +17,7 @@ function carve(near, M, half, tree) {
   side(i => i, 0, -1); side(j => j * N + N - 1, 1, 0); side(i => N * N - 1 - i, 0, 1); side(j => (N - 1 - j) * N, -1, 0);
   return { low, top, base, P, O, U, I, C, Q, V: Float32Array.from(V), E: Float32Array.from(E), J: Uint32Array.from(J), W };
 }
-self.onmessage = async ({ data: { no, info, text, tree } }) => { try { const S = sheet(await inflate(text), info), B = carve(S.near, info.n, info.n * info.cell / 2, tree); self.postMessage({ no, S, B }, [S.raw, S.near, S.far, B.P, B.O, B.U, B.I, B.C, B.Q, B.V, B.E, B.J].map(a => a.buffer)); } catch (e) { self.postMessage({ no, bad: String(e) }); } };
+/* 10m 칸마다의 높이(H), 숲이 빽빽한 정도(D 0~255), 물인가(P). 바람과 눈을 푸는 쪽은 이만큼 성긴 땅이면 된다 */
+function coarse(g, tree) { const W = floor(2 * g.half / PLOT), H = new Float32Array(W * W), P = new Uint8Array(W * W); for (let j = 0, k = 0; j < W; j++) for (let i = 0; i < W; i++, k++) { const x = (i + .5) * PLOT - g.half, z = (j + .5) * PLOT - g.half; H[k] = g.height(x, z); if (g.deep && g.depth(x, z) > 0) P[k] = 1; } return { W, H, P, D: tree ? plots({ half: g.half, at: (x, z) => g.bed(x, z), tree }).D : new Uint8Array(W * W), tree: tree || 0 }; }
+/* 땅을 먼저 보내고, 나무는 그 뒤에 심어 보낸다. 산을 고르는 데는 나무가 없어도 된다 */
+self.onmessage = async ({ data: { no, id, info, text, tree } }) => { try { const S = sheet(await inflate(text), info), w = WORLDS.find(w => w.id === id), g = earth(null, info, w, S), low = coarse(g, WOODS[id]), B = carve(S.near, info.n, info.n * info.cell / 2, tree), own = id in WOODS && { ...S, near: S.near.slice(), far: S.far.slice(), deep: S.deep?.slice() }, map = own && { D: low.D.slice(), W: low.W }; self.postMessage({ no, S, B, low }, [low.H, low.D, low.P, S.raw, S.near, S.far, ...S.deep ? [S.deep] : [], B.P, B.O, B.U, B.I, B.C, B.Q, B.V, B.E, B.J].map(a => a.buffer)); if (own) { const g = earth(null, info, w, own), G = sow({ map, half: g.half, at: (x, z) => g.bed(x, z), wet: (x, z) => g.wet(x, z), tree: WOODS[id], spots: g.spots }); self.postMessage({ no, G }, [G.T, G.t, G.R, G.r, G.map.D].map(a => a.buffer)); } } catch (e) { self.postMessage({ no, bad: String(e) }); } };
