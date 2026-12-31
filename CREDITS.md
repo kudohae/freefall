@@ -6,6 +6,7 @@
 | 라우터브루넨, 발렌제 고도 자료(swissALTI3D) | © [swisstopo](https://www.swisstopo.admin.ch)(스위스 측량청) | 출처를 밝히면 자유롭게 씀 |
 | 샤모니 고도 자료(LiDAR HD MNT) | © [IGN](https://geoservices.ign.fr)(프랑스 지리원) | Licence Ouverte 2.0 |
 | 요세미티 고도 자료(3DEP) | [USGS](https://www.usgs.gov/3d-elevation-program)(미국 지질조사국) | 공공 저작물 |
+| 나라 윤곽선(ne_50m_admin_0_countries) | [Natural Earth](https://www.naturalearthdata.com) | 공공 저작물 |
 | 몸 모델 | [MakeHuman](http://www.makehumancommunity.org/) 기본 메시를 줄이고 고침 | CC0 |
 | 바위, 땅 사진: marble_cliff_03, rock_face_03, aerial_grass_rock, aerial_rocks_02 | [Poly Haven](https://polyhaven.com) | CC0 |
 | 글꼴: 큰 글과 버튼 | [SUIT](http://sun.fo/suit) © 2022 SUNN | SIL OFL 1.1([전문](assets/SUIT-OFL.txt)) |
