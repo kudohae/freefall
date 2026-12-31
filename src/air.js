@@ -6,13 +6,15 @@ const { min, max, floor, hypot, log, cos, sin, PI } = Math, clamp = (x, a, b) =>
 export function gale(seed, { dir, speed, fall, heat }, low) { const h = (3000 - low) / 1000, a = dir * PI / 180; return { ...day(seed), to: Math.atan2(cos(a), -sin(a)) - .18 * (h - 1), speed: speed / h ** .16, calm: stable(fall), heat }; }
 export class Air {
   constructor(ground, seed, box = PLAIN, D = day(seed)) {
-    this.g = ground; this.box = box; this.day = D; this.t = 0; this.shots = new Map(); this.grow = 0;
+    this.g = ground; this.box = box; this.day = D; this.t = 0; this.shots = new Map(); this.grow = 0; /* 푼 만큼(0~1) */ this.done = 0;
     /* 소용돌이: 여러 크기의 물결. 물결은 나아가는 쪽과 직각으로만 흔들려 공기를 모으거나 흩지 않는다. 클수록 세다(콜모고로프) */
     const r = dice(seed ^ 0x51f), E = Array.from({ length: EDDIES }, (_, i) => { const L = 14 * 11 ** (i / (EDDIES - 1)), k = 2 * PI / L, c = 2 * r() - 1, a = 2 * PI * r(), s = Math.sqrt(1 - c * c), n = [s * cos(a), c, s * sin(a)], h = [r() - .5, r() - .5, r() - .5], d = h[0] * n[0] + h[1] * n[1] + h[2] * n[2], p = h.map((x, j) => x - d * n[j]), l = hypot(...p); return { k: n.map(x => x * k), w: k * (.6 + .8 * r()), p: 2 * PI * r(), a: p.map(x => x / l * L ** (1 / 3)) }; }), all = Math.sqrt(E.reduce((s, e) => s + e.a[0] ** 2 + e.a[1] ** 2 + e.a[2] ** 2, 0) / 6); for (const e of E) e.a = e.a.map(x => x / all); this.eddies = E; const { to, speed } = this.day; this.drift = [speed * cos(to), speed * sin(to)];
     this.wind = (x, y, z) => this.at(x, y, z);
   }
   /* 앞으로 필요한 장면. 푸는 쪽에 이만큼 앞서 풀어 두라고 한다 */ get want() { return floor(this.t / STEP) + 3; }
   put(n, s) { this.shots.set(n, s); }
+  /* 푸는 쪽이 보낸 것: [장면 번호, 장면] 또는 [null, 푼 만큼] */ hear([n, s]) { if (n === null) this.done = max(this.done, s); else this.put(n, s); if (this.ready) this.done = 1; }
+  /* 기다렸다가 여는 곳에서는 처음부터 다 분다 */ open() { this.grow = 1; }
   get ready() { return this.shots.has(floor(this.t / STEP)) && this.shots.has(floor(this.t / STEP) + 1); }
   run(dt) { if (!this.ready) return; /* 첫 바람은 2초에 걸쳐 든다 */ this.grow = min(1, this.grow + dt / 2); const was = floor(this.t / STEP), t = this.t + dt, n = floor(t / STEP); if (n !== was && !this.shots.has(n + 1)) return; this.t = t; if (n !== was) for (const k of this.shots.keys()) if (k < n) this.shots.delete(k); }
   /* 둘레보다 얼마나 더운가(도) */ warm(x, y, z) { return this.ready ? this.read(x, y, z, [0, 0, 0, 0, 0])[4] * this.grow : 0; }

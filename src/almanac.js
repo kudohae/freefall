@@ -32,6 +32,7 @@ export function sky(s, n, h, c, D = daylight(s, n)) {
 /* 공기를 지나온 햇빛. 해가 낮을수록 긴 길을 지나 약해지고 푸른빛을 잃는다. el: 해의 높이(도) */
 export function beam(el) { const e = max(0, el), m = 1 / (sin(e * R) + .50572 * (e + 6.07995) ** -1.6364); return [5.8, 13.5, 33.1].map((r, i) => exp(-((r + [.65, 1.88, .085][i]) * 8e-3 + 9.9 * 1.2e-3) * m)); }
 /* 가장 밝은 빛깔을 1 로 본 빛깔 */ export const sunlight = el => { const c = beam(el); return c.map(v => v / c[0]); }, light = ([r, g, b]) => .2126 * r + .7152 * g + .0722 * b;
+/* 눈이 녹지 않고 남는 높이(m). 하루 평균이 0도인 데보다 조금 아래다 */ export const frost = ({ site, T, w }) => site.z + T / w.fall * 1000 - 450;
 /* 이보다 덮이면 구름이 보인다 */ export const CLEAR = .12;
 /* 하늘이 맑은 채로 품을 수 있는 수증기(담을 수 있는 것의 몇 할). 비행에 구름이 그려지기 전까지는 여기까지만 고른다 */
 export function clearest(s, n, h, c, full, D) { const ok = w => sky(s, n, h, { ...c, q: w * full }, D).cover < CLEAR; let a = 0, b = .005; /* 마른 쪽부터 훑어 처음 구름이 끼는 데를 찾는다. 그 아래는 어디나 맑다 */ while (ok(b)) { a = b; if (b === 1) return 1; b = min(1, b + .04); } for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; } return a; }

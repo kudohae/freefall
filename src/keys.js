@@ -26,7 +26,7 @@ export const KEYS = [
   { press: ['R'], all: '다시 시작' },
   { press: ['1', '8'], how: '1부터 8까지', all: '맵 안에서 출발점 옮기기' },
   { press: ['`'], how: '숫자 1의 왼쪽 키', all: '화면의 글 고치기' },
-  { press: ['Esc'], all: '멈추기' }
+  { press: ['Esc'], all: '멈추기, 다시 누르면 계속' }
 ];
 /* 표를 그린다 */
 export function sheet(table) {

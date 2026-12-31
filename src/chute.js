@@ -6,7 +6,7 @@ const { hypot, sqrt, sin, cos, abs, atan2, min, max, exp, PI } = Math, clamp = (
 /* 베이스점프용 사각 낙하산(약 235제곱피트): 폭, 앞뒤 길이, 줄 길이, 앞으로 숙여 단 각도 */
 export const SPAN = 6.8, CHORD = 3.2, ARC = 4, HALF = SPAN / 2 / ARC, N = 7; const RIG = .17, AREA = SPAN * CHORD / N, AR = SPAN / CHORD;
 /* 천 무게, 가득 찼을 때 함께 움직이는 공기, 작은 보조 낙하산의 저항 면적, 접힌 틈으로 드는 공기, 한 배로 부푸는 데 지나는 거리(m), 새는 빠르기(m/s) */
-const HOLD = .3, CLOTH = 4.5, INSIDE = 12, PILOT = .45, LIP = .05, GULP = 13, LEAK = 2;
+const HOLD = .3, /* 구겨진 천의 굵기(m) */ BUNDLE = .6, CLOTH = 4.5, INSIDE = 12, PILOT = .45, LIP = .05, GULP = 13, LEAK = 2;
 /* 줄: 당김(N/m), 늘어나는 빠르기를 막는 힘, 조종줄이 끝까지 당겨지는 길이, 조종줄이 천을 접는 넓이 */
 /* 쥔 조종줄이 팽팽해지기까지 늘어진 길이 */ export const SLACK = .16;
 const PULL = 12000, DAMP = 170, THROW = .72, FLAP = 1.1, /* 갤 때 조종줄을 이만큼 당겨 묶어 둔다. 펴지며 앞으로 고꾸라지는 것을 막는다. 그보다 더 당기면 풀린다 */ STOW = .6;
@@ -53,7 +53,8 @@ export class Chute {
     for (let i = 0; i < 3; i++) f[i] += g[i];
     if (this.taut) this.air(h, a, rho, push, wind && ((c) => { /* 넓은 천은 자리마다 다른 바람을 맞는다 */ const r = mul(R, c), q = wind(x[0] + r[0], x[1] + r[1], x[2] + r[2]); return mulT(R, sub(q, W)); }));
     { /* 보조 낙하산은 등판 한가운데를 바람 쪽으로 끈다. 천이 펼쳐지면 안쪽 끈이 당겨져 쭈그러든다 */ const V = hypot(...a), q = .5 * rho * this.g.pull * V * pilot(k); push([0, 0, 0], a.map(c => c * q)); }
-    /* 입은 앞아래로 열려 있다. 그리로 드는 바람이 천을 채우고, 새는 만큼 꺼진다 */ if (this.taut) { const into = -(a[2] * -.6 + a[1] * -.8), dk = (into * (LIP + k) - LEAK * k) / gulp; this.fill = clamp(k + dk * h, 0, 1); }
+    /* 덜 부푼 천은 길게 늘어진 뭉치다. 돌면 그 길이로 공기를 휘젓는다 */ if (this.taut) { const q = -.5 * rho * BUNDLE * chord ** 4 / 32 * (1 - k) * hypot(...w); for (let i = 0; i < 3; i++) t[i] += q * w[i]; }
+    /* 입은 앞아래로 열려 있다. 그리로 드는 바람이 천을 채우고, 새는 만큼 꺼진다 */ if (this.taut) { const into = -(a[2] * -.6 + a[1] * -.8), /* 입을 벌리고 꼴을 지키는 것은 줄이다. 놓은 천은 버틸 데가 없어, 맞는 바람(돌며 맞는 것까지)만큼 눌려 꺼진다 */ dk = (this.tied ? into * (LIP + k) - LEAK * k : -(LEAK + hypot(...a) + hypot(...w) * chord / 2) * k) / gulp; this.fill = clamp(k + dk * h, 0, 1); }
     F.fill(0); T.fill(0); if (this.tied) this.lines(b, push, h, t);
     const fw = mul(R, f); for (let i = 0; i < 3; i++) v[i] += fw[i] / m * h; if (ground) this.lie(ground, h, m, push, t);
     const own = m * (chord * chord / 12) + 1.5, wide = m * (span * (.1 + .9 * k)) ** 2 / 14 + 1.5, I = [wide * .5 + own * .5, wide + own * .5, wide]; I[0] = own; const gy = [w[1] * I[2] * w[2] - w[2] * I[1] * w[1], w[2] * I[0] * w[0] - w[0] * I[2] * w[2], w[0] * I[1] * w[1] - w[1] * I[0] * w[0]]; for (let i = 0; i < 3; i++) w[i] = clamp(w[i] + (t[i] - gy[i]) / I[i] * h, -12, 12);
