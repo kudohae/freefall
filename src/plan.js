@@ -10,7 +10,7 @@ export function notch(v, step, dir, a, b, loop) { const k = dir > 0 ? floor(v / 
 /* 떠나는 높이와, 거기서 절벽 끝 100m 앞의 땅까지의 낙차. up: 땅에서 얼마나 위에서 떠나는가 */
 export function start(land, s, up) { const a = lip(land, s.x, s.z, s.yaw) ?? 0, [d] = falls(land, s.x - sin(s.yaw) * a, s.z - cos(s.yaw) * a, s.yaw, [100]); return { y: land.height(s.x, s.z) + up, drop: d + up }; }
 /* 바란 것. n: 올해 며칠째, part: 하루 가운데 어디쯤(시각을 직접 고르면 null), h: 시각, dT: 평년보다 더운 정도, wet: 그 기온에서 공기가 담을 수 있는 수증기 가운데 몇 할, speed dir: 3000m 의 바람, fall: 기온감률(도/km), high: 땅에서 떠나는 높이 */
-const WISH = { id: 'lauterbrunnen', spot: 4, n: 200, part: 1, h: 8.5, dT: 0, wet: .4, speed: 8, dir: 285, fall: 6.5, high: 0 }, FIT = { spot: [0, 7], n: [1, 365], h: [0, 24], dT: [-SPAN, SPAN], wet: [.005, 1], speed: [0, 30], dir: [0, 359], fall: [4, 9.8], high: [0, TOP] };
+const WISH = { id: 'lauterbrunnen', spot: 4, n: 200, part: 1, h: 8.5, dT: 0, wet: .4, speed: 8, dir: 285, fall: 6.5, high: 0 }; export const FIT = { spot: [0, 7], n: [1, 365], h: [0, 24], dT: [-SPAN, SPAN], wet: [.005, 1], speed: [0, 30], dir: [0, 359], fall: [4, 9.8], high: [0, TOP] };
 /* 시각은 여기 하나뿐이다. 고른 시각(h)에서, 그 날씨로 풀어 둔 바람이 분 시간만큼 지난 것이 지금(now)이다. 날씨, 수동 지정, 태블릿, 기록이 모두 now 를 읽는다 */
 export class Plan {
   constructor(old) { this.w = { ...WISH }; this.turn = 0; this.air = null; if (old && SITES[old.id]) { this.w.id = old.id; for (const k in FIT) if (Number.isFinite(old[k])) this.w[k] = clamp(old[k], ...FIT[k]); this.w.spot = round(this.w.spot); if ('part' in old) this.w.part = [0, 1, 2, 3].includes(old.part) ? old.part : null; } this.settle(); }

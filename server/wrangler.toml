@@ -1,0 +1,10 @@
+# Cloudflare 에 여는 설정. 여는 차례는 README.md 에 있다
+name = "freefall-board"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "freefall-board"
+# "wrangler d1 create freefall-board" 가 알려 주는 값
+database_id = "c97d90a5-cb57-4cd4-b4ec-e4aa266bdb2b"

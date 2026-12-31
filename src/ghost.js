@@ -4,9 +4,9 @@ const { min, max, round } = Math, clamp = (x, a, b) => min(b, max(a, x)); export
 /* 순서와 시간만 안다. 그리는 것은 아래의 Cast 가 한다 */
 export class Troupe {
   /* fetch(비행): 녹화를 가져온다, tell(글): 알린다 */ constructor(fetch, tell = () => {}) { Object.assign(this, { fetch, tell, all: [], set: [], sel: null, /* 내가 발을 떼는 순간 함께 떠난다 */ sync: false }); }
-  /* 이 맵에서 고를 수 있는 것. 새것부터 */ stock(all) { this.all = all; this.set = this.set.filter(g => all.includes(g.f)); if (!all.includes(this.sel)) this.sel = this.set[0]?.f ?? null; }
+  /* 이 맵에서 고를 수 있는 것. 새것부터 */ stock(all, map) { /* 데려온 남의 고스트는 내 기록에 없어도 그 산에 있는 동안 남는다 */ const far = [...new Set([this.sel, ...this.set.map(g => g.f)])].filter(f => f?.world && f.map === map && !all.includes(f)); this.all = all = [...all, ...far]; this.set = this.set.filter(g => all.includes(g.f)); if (!all.includes(this.sel)) this.sel = this.set[0]?.f ?? null; }
   of(f) { return this.set.find(g => g.f === f); } get now() { return this.sel && this.of(this.sel); }
-  name(f) { const d = new Date(f.when); return `${f.p ? `P${f.p} ` : ''}${d.getMonth() + 1}.${d.getDate()} ${f.spot} ${time(f.t)}`; }
+  name(f) { if (f.world) return `${f.name} ${f.spot} ${time(f.t)}`; const d = new Date(f.when); return `${f.p ? `P${f.p} ` : ''}${d.getMonth() + 1}.${d.getDate()} ${f.spot} ${time(f.t)}`; }
   pick(d) { const n = this.all.length; if (!n) { this.tell('고스트 없음. \\ 녹화'); return; } const i = this.all.indexOf(this.sel); this.sel = this.all[i < 0 ? 0 : (i + d + n) % n]; this.tell(`고스트 ${this.all.indexOf(this.sel) + 1}/${n}  ${this.name(this.sel)}`); }
   async add(f) { const old = this.of(f); if (old) return old; if (this.set.length >= MOST) { this.tell(`고스트는 ${MOST}개까지`); return null; } const g = { f, reel: null, t: 0, play: false, speed: 1 }; this.set.push(g); try { g.reel = new Reel(await this.fetch(f)); } catch (e) { this.set = this.set.filter(x => x !== g); this.tell('고스트 불러오기 실패'); return null; } return g; }
   /* 고른 것을 놓거나 거둔다 */ async drop() { const f = this.sel; if (!f) { this.pick(1); return; } const g = this.of(f); if (g) { this.set.splice(this.set.indexOf(g), 1); this.tell('고스트 거둠'); } else if (await this.add(f)) this.tell('고스트 배치'); }
