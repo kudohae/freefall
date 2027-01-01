@@ -2,7 +2,7 @@
    같은 길을 같은 시계(초당 120장)로 난다. 합격선: 높음 등급, 1920×1080 에서 느린 1% 가 8.3ms 안 */
 const w = ms => new Promise(r => setTimeout(r, ms)), F = window.freefall, wrapped = new WeakSet(); let T = {}; const open = [];
 export async function enter(name, set = null) {
-  F.menu('brief'); await w(400); [...document.querySelectorAll('.worlds button')].find(b => b.textContent.includes(name)).click(); let t = performance.now(); while (!(F.brief.land?.name.includes(name) && F.brief.going === null) && performance.now() - t < 15000) await w(50); if (F.brief.land.sown) await F.brief.land.sown; if (set) { F.brief.plan.set(set); } await w(200);
+  F.menu('brief'); await w(400); [...document.querySelectorAll('.worlds button')].find(b => b.textContent.includes(name)).click(); let t = performance.now(); while (!(F.brief.land?.name.includes(name) && F.brief.going === null && !F.brief.veil) && performance.now() - t < 15000) await w(50); if (F.brief.land.sown) await F.brief.land.sown; if (set) { F.brief.plan.set(set); } await w(200);
   document.querySelector('button.jump').click(); t = performance.now(); while (!(F.here === F.brief.land && F.con.active) && performance.now() - t < 40000) await w(30); const took = performance.now() - t; await w(2600); return { took: Math.round(took), at: F.here.id };
 }
 const wrap = (o, k, n) => { if (!o?.[k] || wrapped.has(o[k])) return; const f = o[k].bind(o), g = (...a) => { const t = performance.now(); open.push(0); const r = f(...a), all = performance.now() - t, kids = open.pop(); T[n] = (T[n] || 0) + all - kids; if (open.length) open[open.length - 1] += all; return r; }; wrapped.add(g); o[k] = g; };
