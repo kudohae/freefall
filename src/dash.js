@@ -8,11 +8,10 @@ const { min, max, exp, sqrt, hypot, sin, PI, atan2, log, cos } = Math, clamp = (
 /* 끈과 스펀지: 떨리는 빠르기(초당 번), 잦아드는 정도, 1G 에 밀리는 폭(--u), 50m/s 맞바람에 떨리는 폭(--u)과 기우는 폭(라디안), 가장 멀리 밀리는 폭. 바깥을 겹쳐 보는 화면은 멀리 있는 것으로 맞춰져 있어 고글이 기운 각도만큼만 움직인다 */ const BEAT = 25, CALM = .5, SAG = .17, BUFFET = .02, TWIST = .0004, FAR = 2;
 /* 돌아가는 머리를 재서 진로 표식을 옮기기까지(초). 머리는 무거워서 이만큼(초)에 걸쳐 빨라진다 */ const LATE = .025, NECK = .06;
 /* 마지막 색을 정하는 셰이더(post.js)에 더하는 글. c: 눈에 닿은 바깥의 빛(0~1), p: 화면의 자리 */
-export const GLASS = `uniform sampler2D gT,gS;uniform vec4 gAt;uniform vec3 gInk,gRed;uniform vec2 gV,gE;uniform float gOn,gR,gLum,gDim;
+export const GLASS = `uniform sampler2D gT,gS;uniform vec4 gAt;uniform vec3 gInk,gRed;uniform vec2 gE;uniform float gOn,gR,gLum,gDim;
 vec3 worn(vec3 c,vec2 p){vec2 q=(p-gAt.xy)/gAt.zw,k=vec2(gAt.z*res.x,gAt.w*res.y);q=vec2(q.x*k.x*cos(gR)-q.y*k.y*sin(gR),q.x*k.x*sin(gR)+q.y*k.y*cos(gR))/k;float d=length(q);if(d>3.)return c;/* 비추는 막을 바른 유리라 바깥이 조금 어둡다. 눈 바로 앞에 있어 끝은 또렷하지 않다 */ c*=1.-.18*exp(-pow(d*.62,2.6))*gDim;vec2 f=abs(q);if(max(f.x,f.y)>1.08)return c;
 /* 눈이 제자리에서 벗어난 만큼 끝이 어두워진다 */ vec2 e=abs(q+gE);float w=smoothstep(1.02,.84,e.x)*smoothstep(1.04,.84,e.y);
-vec2 s=q*.5+.5;vec2 a=vec2(0.);/* r 글자, g 빨간 등 */ /* 떨리는 동안 지나간 자리에 번진다 */ for(int i=0;i<4;i++)a+=texture2D(gT,s+gV*(float(i)/3.-.5)).rg*.25;
-/* 렌즈의 바깥 면에서 한 번 더 비친 것과, 유리 속에서 흩어진 것 */ a+=texture2D(gT,s+vec2(.007,-.012)).rg*.08+textureLod(gT,s,3.).rg*.13+textureLod(gT,s,5.).rg*.2;
+/* 글자와, 유리 속에서 흩어져 둘레에 번진 빛 */ vec2 s=q*.5+.5,a=texture2D(gT,s).rg+textureLod(gT,s,3.).rg*.13+textureLod(gT,s,5.).rg*.2;/* r 글자, g 빨간 등 */
 /* 비추는 세기는 자리마다 조금씩 다르다 */ a*=.9+.1*sin(q.x*2.1+1.)*cos(q.y*1.7-.4);float amb=texelFetch(gS,ivec2(0),0).r;
 return c+(gInk*(a.x+.008)+gRed*a.y)*w*gLum*(.3+1.9*amb);}`;
 /* 기록계는 맨 위의 띠에, 값과 진로 표식은 그 아래에 선다. 띠의 아래 끝과, 값이 놓이는 가장 높은 줄과 낮은 줄(화면의 점) */ export const STRIP = 88, ROWS = [112, 316], EDGE = 66;
@@ -36,7 +35,7 @@ export class Dash {
     const c = this.c = document.createElement('canvas'); [c.width, c.height] = DOTS.map(n => n * FINE); this.x = c.getContext('2d'); this.x.scale(FINE, FINE); const t = this.tex = new T.CanvasTexture(c); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.magFilter = T.LinearFilter; t.colorSpace = T.NoColorSpace;
     /* 빛 감지기: 점 하나짜리 그림 둘을 번갈아 쓰며 둘레의 밝기를 천천히 따라간다 */ this.cells = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
     this.meter = new T.ShaderMaterial({ vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D t,was;uniform float ex,k;void main(){float s=0.;for(int i=0;i<32;i++){float a=float(i)*2.39996,r=sqrt((float(i)+.5)/32.)*.3;vec3 c=texture2D(t,vec2(.5)+vec2(cos(a)*.6,sin(a))*r).rgb*ex;s+=min(1.,dot(c,vec3(.2126,.7152,.0722)));}gl_FragColor=vec4(mix(texelFetch(was,ivec2(0),0).r,s/32.,k));}', uniforms: { t: { value: null }, was: { value: null }, ex: { value: 1 }, k: { value: 1 } }, depthTest: false, depthWrite: false, toneMapped: false });
-    this.uni = { gT: { value: t }, gS: { value: null }, gAt: { value: new T.Vector4(.5, .5, 1, 1) }, gInk: { value: new T.Vector3() }, gRed: { value: new T.Vector3(...new T.Color(RED).toArray()) }, gV: { value: new T.Vector2() }, gE: { value: new T.Vector2() }, gOn: { value: 0 }, gR: { value: 0 }, gLum: { value: 1 }, gDim: { value: 1 } }; this.fresh = true; this.said = {}; this.reset();
+    this.uni = { gT: { value: t }, gS: { value: null }, gAt: { value: new T.Vector4(.5, .5, 1, 1) }, gInk: { value: new T.Vector3() }, gRed: { value: new T.Vector3(...new T.Color(RED).toArray()) }, gE: { value: new T.Vector2() }, gOn: { value: 0 }, gR: { value: 0 }, gLum: { value: 1 }, gDim: { value: 1 } }; this.fresh = true; this.said = {}; this.reset();
   }
   /* 벗거나 가려진 동안. 다시 비출 때 처음부터 켜진다 */ rest() { this.on = this.uni.gOn.value = 0; this.look = null; }
   /* 뛰기 전에 한 번 그려, 처음 비출 때 화면이 멈추지 않게 한다 */ warm() { this.uni.gOn.value = 1; this.uni.gLum.value = this.uni.gDim.value = 0; this.tex.needsUpdate = true; }
@@ -53,7 +52,7 @@ export class Dash {
   /* sign: 진로 표식(reticle.js) */
   draw(kit, on, { from, goal, at, look, wide, felt, wind, sign }, dt) {
     const u = min(innerWidth / 100, innerHeight * .0178); on = on && this.any; this.on = on ? this.on + (1 - this.on) * (1 - exp(-dt / .12)) : 0; const U = this.uni; U.gOn.value = this.on > .01 ? 1 : 0; if (!on) { this.look = null; return; } this.shake(felt, wind, look, dt);
-    const [x, y, r] = this.at, W = innerWidth, H = innerHeight; U.gAt.value.set(.5 + x * u / W, .5 - y * u / H, HALF[0] * u / W, HALF[1] * u / H); U.gR.value = r; U.gV.value.set(this.v[0] / HALF[0] / 2, -this.v[1] / HALF[1] / 2).multiplyScalar(min(dt, 1 / 60)); U.gE.value.set(x / HALF[0], -y / HALF[1]).multiplyScalar(1.5);
+    const [x, y, r] = this.at, W = innerWidth, H = innerHeight; U.gAt.value.set(.5 + x * u / W, .5 - y * u / H, HALF[0] * u / W, HALF[1] * u / H); U.gR.value = r; U.gE.value.set(x / HALF[0], -y / HALF[1]).multiplyScalar(1.5);
     /* 수신이 나빠도 화면의 밝기는 그대로다. 등만 깜빡인다 */ this.poor = kit.err > DOUBT ? LINGER : max(0, this.poor - dt); this.beat = this.poor ? this.beat + dt * BLINK : 0; U.gLum.value = this.lum * this.on; U.gDim.value = this.on;
     if ((this.wait -= dt) <= 0) { this.wait = 1 / this.set.hz; const X = goal.x - at[0], Z = goal.z - at[2], [vx, , vz] = kit.fix.v; for (const k in this.set.show) this.said[k] = read(k, kit.fix, kit.ratio, from, hypot(X, Z)); /* 가는 쪽에서 잰 착륙 지점 쪽 */ this.way = atan2(X, -Z) - atan2(vx, -vz); }
     const c = this.x; c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, W0, H0); paint(c, { set: this.set, said: this.said, way: this.way, rec: this.rec, log: kit.log, sign: sign?.c ? this.onto(sign, u, wide) : null, poor: this.poor > 0 && this.beat % 1 < .6 }); this.tex.needsUpdate = true;

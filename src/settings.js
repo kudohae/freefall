@@ -27,6 +27,7 @@ export const SETTINGS = [
     onoff('ahead', '도착 예측', 0),
     onoff('line', '길 표시', 1)] },
   { name: '기타', all: [
+    /* 지평선: 세상이 늘 반듯하다. 어깨선: 몸이 기울면 세상이 기운다 */ pick('tilt', '카메라 기울기', 1, ['수평선', 0], ['1인칭만 어깨선', 1], ['늘 어깨선', 2]),
     onoff('tunnel', '시야 좁아짐', 1),
     onoff('tape', '늘 녹화', 0),
     onoff('stat', '프레임 표시', 0)] },

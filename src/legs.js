@@ -57,10 +57,11 @@ export class Legs {
     /* 걸음새는 몸에 밴 리듬이라 다음에 얼마나 빨리 움직일지도 안다 */ const { was: W, dq } = this.beat, c = 1 - Math.exp(-dt / .015); for (let i = 0; i < NQ; i++) { T[i] = clamp(T[i], LO[i], HI[i]); dq[i] += ((b.stand > .5 ? clamp((T[i] - W[i]) / dt, -7, 7) : 0) - dq[i]) * c; W[i] = T[i]; } return T;
   }
 }
-/* 바라는 방향 Rt 로 가는 데 필요한 회전 가속(몸 좌표). spin: 몸 전체의 평균 회전(몸 좌표), twist: 팔다리를 휘둘러 골반만 평균보다 더 돌아간 각도, k: 남은 각도에 견준 빠르기 */
+/* 바라는 방향 Rt 로 가는 데 필요한 회전 가속(몸 좌표). spin: 몸 전체의 평균 회전(몸 좌표), twist: 팔다리를 휘둘러 골반만 평균보다 더 돌아간 각도, k: 남은 각도에 견준 빠르기
+   can: 다 가서 멈출 때 낼 수 있는 가속. 주면 멈추는 동안 도는 각도까지 셈해 그만큼 천천히 돈다. slim: 그때의 관성이 지금의 몇 배인가. 작아질 몸은 그만큼 빨라지므로 천천히 떠난다 */
 export const FIRM = KT / DT_;
-export function balance(R, Rt, spin, k, most, twist) {
-  const m = (i, j) => R[i] * Rt[j] + R[i + 3] * Rt[j + 3] + R[i + 6] * Rt[j + 6], ang = Math.acos(clamp((m(0, 0) + m(1, 1) + m(2, 2) - 1) / 2, -1, 1)); let e = [m(2, 1) - m(1, 2), m(0, 2) - m(2, 0), m(1, 0) - m(0, 1)]; const l = hypot(...e), s = l > 1e-6 ? min(ang, most) / l : 0; return e.map((x, i) => DT_ * (k * (x * s + twist[i]) - spin[i]));
+export function balance(R, Rt, spin, k, most, twist, can = Infinity, slim = 1) {
+  const m = (i, j) => R[i] * Rt[j] + R[i + 3] * Rt[j + 3] + R[i + 6] * Rt[j + 6], ang = Math.acos(clamp((m(0, 0) + m(1, 1) + m(2, 2) - 1) / 2, -1, 1)); let e = [m(2, 1) - m(1, 2), m(0, 2) - m(2, 0), m(1, 0) - m(0, 1)]; const l = hypot(...e), s = l > 1e-6 ? min(ang, most) / l : 0; k = 2 * slim / (1 / k + sqrt(1 / k / k + 2 * min(ang, most) / can)); return e.map((x, i) => DT_ * (k * (x * s + twist[i]) - spin[i]));
 }
 /* 몸의 다른 곳이 땅에 닿을 때. 몸통은 단단히 막히고, 팔다리는 근육만큼만 버틴다. 닿을 곳을 미리 보므로 아무리 빨라도 뚫지 않는다 */
 const HARD = 1e9, SPOTS = [[0, 1, .1, HARD], [0, 0, .08, HARD], [1, 1, .1, HARD], [1, 0, .1, HARD], [2, 0, .1, HARD], ...[3, 6].flatMap(i => [[i, 0, .06, HARD], [i, 1, .04, 1], [i + 1, 1, .04, 1], [i + 2, 1, .02, 1]]), ...[9, 12].flatMap(i => [[i, 0, .08, HARD], [i, 1, .05, 2], [i + 1, 1, .04, 2]])], RUB = .4;

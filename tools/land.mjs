@@ -1,6 +1,6 @@
 /* 측량청의 고도 조각을 맞춰 붙여 맵의 땅으로 굽는다. 쓰는 법: node tools/land.mjs 맵이름 조각폴더 → maps/맵이름.js
    lauterbrunnen, walensee: 스위스 swissALTI3D 2m 조각(https://data.geo.admin.ch). chamonix: 프랑스 IGN(data.geopf.fr, 람베르트93). yosemite: 미국 USGS 3DEP(elevation.nationalmap.gov, UTM 11) */
-import fs from 'node:fs'; import zlib from 'node:zlib';
+import fs from 'node:fs'; import zlib from 'node:zlib'; import { fold } from './pack.mjs';
 const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 11: 4, 12: 8, 16: 8 };
 function lzw(b, want) { const o = new Uint8Array(want); let n = 0, pos = 0, bits = 9, buf = 0, have = 0, next = 258; const P = new Int32Array(4097), L = new Int32Array(4097); /* 낱말마다 풀어 놓은 자리와 길이 */
   while (n < want) { while (have < bits) { buf = (buf << 8 | b[pos++]) >>> 0; have += 8; if (have > 24) break; } const c = (buf >>> (have - bits)) & ((1 << bits) - 1); have -= bits; buf &= (1 << have) - 1; if (c === 257) break; if (c === 256) { bits = 9; next = 258; continue; }
@@ -20,5 +20,5 @@ function tif(file) { const b = fs.readFileSync(file), le = b[0] === 73, u16 = p 
 const [id, dir] = process.argv.slice(2), [E, N, n, base] = PLACES[id], cell = 2, step = .055, H = new Float32Array(n * n).fill(NaN);
 for (const f of fs.readdirSync(dir)) { const g = f.endsWith('.bil') ? bil(dir + '/' + f, f) : tif(dir + '/' + f), x0 = Math.round((g.E - E) / cell + n / 2), z0 = Math.round((N - g.N) / cell + n / 2); for (let j = 0; j < g.H; j++) for (let i = 0; i < g.W; i++) { const x = x0 + i, z = z0 + j; if (x >= 0 && z >= 0 && x < n && z < n) H[z * n + x] = g.H32[j * g.W + i]; } }
 let lo = 1e9, hi = -1e9, bad = 0; for (const v of H) { if (!(v > base && v < base + step * 65535)) bad++; else { if (v < lo) lo = v; if (v > hi) hi = v; } } if (bad) throw new Error(`빈 곳이나 이상한 높이가 ${bad}칸 있다 (${lo} ~ ${hi})`);
-/* 왼쪽, 위, 왼쪽 위에서 어림한 높이와의 차이만 적는다 */ const Q = Uint16Array.from(H, v => Math.round((v - base) / step)), out = Buffer.alloc(n * n * 2); for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const d = Q[k] - (i ? Q[k - 1] : 0) - (j ? Q[k - n] : 0) + (i && j ? Q[k - n - 1] : 0) << 16 >> 16, z = (d << 1 ^ d >> 15) & 65535; out[k] = z & 255; out[n * n + k] = z >> 8; }
+/* 왼쪽, 위, 왼쪽 위에서 어림한 높이와의 차이만 적는다 */ const Q = Uint16Array.from(H, v => Math.round((v - base) / step)), out = fold(Q, n);
 /* 파일을 그냥 열어도 불러올 수 있게 스크립트로 적는다 */ const z = zlib.deflateSync(out, { level: 9 }); fs.mkdirSync('maps', { recursive: true }); fs.writeFileSync(`maps/${id}.js`, `LAND(${JSON.stringify(id)},${JSON.stringify({ n, cell, base, step })},"${z.toString('base64')}");\n`); console.log(`maps/${id}.js`, (z.length * 4 / 3e6).toFixed(1) + 'MB', `${lo.toFixed(1)} ~ ${hi.toFixed(1)}m`);

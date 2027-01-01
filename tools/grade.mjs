@@ -1,0 +1,54 @@
+/* 선로의 높이를 정한다. 기차가 다닐 수 있는 선 가운데 땅을 가장 적게 깎고 메우는 것이 답이다. 상황마다 정하는 것은 없다
+     줄일 것: 선과 땅의 차이를 길이대로 더한 것. 차이의 제곱이 아니라 크기라서, 깊이 팬 골 하나가 둘레의 선을 끌어내리지 않는다
+     다리는 높다고 더 들지 않는다. 그래서 메울 것이 SPAN 보다 깊은 데는 땅을 따르지 않아도 된다. 한 번 풀어 그런 데를 찾고 다시 푼다
+     지킬 것: 기울기(steep), 오르내림이 바뀌는 둥근 정도(반지름 ROUND), 나란한 선로끼리는 사이의 둑이 설 만큼만 어긋나는 것 */
+const { min, max, hypot, abs, sqrt, ceil, log } = Math;
+/* 오르내림이 바뀌는 곳의 반지름(m). 산악철도의 규정은 300m 가 가장 작다(바이에른 EBOA 6조) */ export const ROUND = 300, STEP = 3; /* 이보다 깊으면 메우지 않고 다리를 놓는다(m). 상판 두께에 사람이 기어 지날 틈을 더한 것이다 */ export const SPAN = 1.2;
+/* 견인 방식마다 오를 수 있는 기울기. 바퀴만으로 7%, 톱니로 25%(벵엔알프철도의 가장 가파른 데), 그 위는 줄로 끈다 */ export const PULL = [.07, .25, .7];
+/* 촘촘하지 않은 대칭 행렬을 푼다. 이웃이 적은 것부터 지워 나간다 */
+function solver(n, rows) {
+  const near = Array.from({ length: n }, () => new Set()); for (const { i } of rows) for (const a of i) for (const b of i) if (a !== b) near[a].add(b);
+  const order = [], at = new Int32Array(n).fill(-1), heap = Array.from({ length: n }, (_, i) => i), cols = []; const bins = []; const drop = i => { (bins[near[i].size] ||= new Set()).add(i); }; for (const i of heap) drop(i);
+  for (let k = 0; k < n; k++) { let d = 0; while (!bins[d]?.size) d++; const i = bins[d].values().next().value; bins[d].delete(i); at[i] = k; order.push(i); const s = [...near[i]]; cols.push(s); for (const a of s) { bins[near[a].size].delete(a); near[a].delete(i); for (const b of s) if (a !== b) near[a].add(b); drop(a); } }
+  /* 지우는 차례로 다시 센 줄. L 의 k 번째 기둥의 자리 */ const C = cols.map(s => Int32Array.from(s, a => at[a]).sort()), slot = C.map(c => new Map([...c].map((r, q) => [r, q])));
+  const pairs = rows.map(({ i }) => { const o = []; for (let a = 0; a < i.length; a++) for (let b = a; b < i.length; b++) { const p = at[i[a]], q = at[i[b]], lo = min(p, q), hi = max(p, q); o.push(a, b, lo, lo === hi ? -1 : slot[lo].get(hi)); } return o; });
+  return (weigh, rhs) => { const D = new Float64Array(n), L = C.map(c => new Float64Array(c.length)); rows.forEach(({ v }, r) => { const w = weigh[r], o = pairs[r]; if (!w) return; for (let q = 0; q < o.length; q += 4) { const t = w * v[o[q]] * v[o[q + 1]]; if (o[q + 3] < 0) D[o[q + 2]] += t; else L[o[q + 2]][o[q + 3]] += t; } });
+    const x = new Float64Array(n); for (let k = 0; k < n; k++) x[k] = rhs[order[k]];
+    for (let k = 0; k < n; k++) { const c = C[k], l = L[k], d = D[k]; for (let a = 0; a < c.length; a++) { const r = c[a], f = l[a] / d; if (!f) continue; D[r] -= f * l[a]; for (let b = a + 1; b < c.length; b++) L[r][slot[r].get(c[b])] -= f * l[b]; x[r] -= f * x[k]; } for (let a = 0; a < c.length; a++) l[a] /= d; }
+    for (let k = n - 1; k >= 0; k--) { let s = x[k] / D[k]; const c = C[k], l = L[k]; for (let a = 0; a < c.length; a++) s -= l[a] * x[c[a]]; x[k] = s; } const o = new Float64Array(n); for (let k = 0; k < n; k++) o[order[k]] = x[k]; return o; };
+}
+/* 나란하거나 만나는 선로를 찾는다. 나오는 것: 모든 마디(all), 마주 보는 짝(links), 이어진 무리의 이름(find) */
+function meet(tracks) {
+  const CELL = 12, grid = new Map(), all = []; tracks.forEach((t, k) => { t.at = all.length; t.P.forEach((p, j) => { const i = all.length; all.push({ k, j, p }); const key = Math.floor(p[0] / CELL) * 4096 + Math.floor(p[1] / CELL); grid.get(key)?.push(i) ?? grid.set(key, [i]); }); });
+  const links = [], root = tracks.map((_, k) => k), find = k => root[k] === k ? k : root[k] = find(root[k]); all.forEach((a, i) => { const gx = Math.floor(a.p[0] / CELL), gz = Math.floor(a.p[1] / CELL), best = new Map(), P = tracks[a.k].P, p = P[max(0, a.j - 1)], n = P[min(P.length - 1, a.j + 1)], ul = hypot(n[0] - p[0], n[1] - p[1]), ux = (n[0] - p[0]) / ul, uz = (n[1] - p[1]) / ul; for (let x = -1; x < 2; x++) for (let z = -1; z < 2; z++) for (const o of grid.get((gx + x) * 4096 + gz + z) || []) { const b = all[o]; if (b.k === a.k) continue; const q = tracks[b.k].P[b.j + 1]; if (!q) continue; const dx = q[0] - b.p[0], dz = q[1] - b.p[1], l = hypot(dx, dz), c = (ux * dx + uz * dz) / l, e = c < 0 ? -1 : 1; /* 끝과 끝이 닿거나 가로지르는 것은 만나는 그 자리만 같다 */ { const t = max(0, min(1, ((a.p[0] - b.p[0]) * dx + (a.p[1] - b.p[1]) * dz) / l / l)), d = hypot(b.p[0] + dx * t - a.p[0], b.p[1] + dz * t - a.p[1]), tip = a.j === 0 || a.j === P.length - 1; if (d < (tip ? 1 : .5) && (tip || abs(c) < .5) && d < (best.get(b.k)?.d ?? 9)) best.set(b.k, { d, t, o }); } if (abs(c) < .5) continue; /* 두 선로의 가운데 줄에서 곧게 마주 보는 데와 견준다. 한쪽에서 내린 수선으로 견주면 비스듬히 만나는 비탈에서 서로 어긋난다 */ const X = ux * e + dx / l, Z = uz * e + dz / l, t = ((a.p[0] - b.p[0]) * X + (a.p[1] - b.p[1]) * Z) / (dx * X + dz * Z); if (t < -.02 || t > 1.02) continue; const d = hypot(b.p[0] + dx * t - a.p[0], b.p[1] + dz * t - a.p[1]); if (d < (best.get(b.k)?.d ?? 9)) best.set(b.k, { d, t, o }); } for (const [k, { d, t, o }] of best) { const gap = d - tracks[a.k].wide - tracks[k].wide; if (gap > 2) continue; links.push({ i, o, t, gap, room: max(0, gap) + .01 }); root[find(a.k)] = find(k); } });
+  return { all, links, find };
+}
+/* 지도의 선로는 몇 m 씩 어긋나 있다. 땅의 자료에는 선로가 놓인 반듯한 바닥이 그대로 남아 있으므로, 옆으로 SLIP 안에서 가장 반듯한 데를 찾아 선을 옮긴다
+   저마다 찾은 자리를 그대로 쓰지 않고, 곧고 매끈하며 나란한 선로와 갈림목이 함께 옮겨 가는 것 가운데 가장 잘 맞는 것을 푼다 */ export const SLIP = 4;
+export function slide(tracks, land) {
+  const { all, links } = meet(tracks), n = all.length, rows = [], want = [], w0 = [], add = (i, v, to, w) => { rows.push({ i, v }); want.push(to); w0.push(w); }, loose = []; all.forEach(({ k, j, p }, a) => { const P = tracks[k].P, q = P[max(0, j - 1)], e = P[min(P.length - 1, j + 1)], l = hypot(e[0] - q[0], e[1] - q[1]), nx = -(e[1] - q[1]) / l, nz = (e[0] - q[0]) / l, H = d => land(p[0] + nx * d, p[1] + nz * d), rough = o => { const h = H(o); return [-1.6, -.8, .8, 1.6].reduce((s, d) => s + abs(H(o + d) - h), 0) / 4; }; let best = rough(0), to = 0; for (let o = -SLIP; o <= SLIP; o += .25) { const c = rough(o) + .02 * abs(o); if (c < best - 1e-9) { best = c; to = o; } } /* 반듯한 데가 없으면(골짜기, 굴 어귀) 이웃을 따른다 */ loose.push(rows.length); add([a * 2, a * 2 + 1], [nx, nz], to, best < .3 ? 1 : 0); for (const c of [0, 1]) { add([a * 2 + c], [1], 0, .01); /* 굽은 정도가 천천히 바뀌게. 지도의 꺾인 마디도 여기서 둥글어진다 */ if (j > 2) add([a * 2 - 6 + c, a * 2 - 4 + c, a * 2 - 2 + c, a * 2 + c], [-1, 3, -3, 1], P[j - 3][c] - 3 * P[j - 2][c] + 3 * P[j - 1][c] - p[c], 100); if (j > 1) add([a * 2 - 4 + c, a * 2 - 2 + c, a * 2 + c], [1, -2, 1], 2 * P[j - 1][c] - P[j - 2][c] - p[c], 5); } });
+  for (const { i, o, t, gap } of links) if (gap < 1.5) for (const c of [0, 1]) add([i * 2 + c, o * 2 + c, o * 2 + 2 + c], [1, t - 1, -t], 0, 30);
+  const solve = solver(n * 2, rows), W = Float64Array.from(w0); let u; for (let it = 0; it < 12; it++) { const b = new Float64Array(n * 2); rows.forEach(({ i, v }, r) => { for (let q = 0; q < i.length; q++) b[i[q]] += W[r] * want[r] * v[q]; }); u = solve(W, b); /* 몇 군데가 엉뚱한 데를 찾아도 끌려가지 않는다 */ for (const r of loose) { const { i, v } = rows[r], e = v[0] * u[i[0]] + v[1] * u[i[1]] - want[r]; W[r] = w0[r] / hypot(e, .15) * .15; } }
+  all.forEach(({ p }, a) => { p[0] += u[a * 2]; p[1] += u[a * 2 + 1]; }); for (const { P } of tracks) P.forEach((p, j) => { p[2] = land(p[0], p[1]); p[3] = j ? P[j - 1][3] + hypot(p[0] - P[j - 1][0], p[1] - P[j - 1][1]) : 0; });
+  return Float64Array.from(all, (_, a) => hypot(u[a * 2], u[a * 2 + 1]));
+}
+/* 선로들 [{ wide, P: [x, z, 땅의 높이, 처음부터의 거리] }] → 저마다의 높이를 h 에, 견인을 pull 에 적는다 */
+export function grade(tracks, { round = ROUND, soft = .03 } = {}) {
+  const { all, links, find } = meet(tracks);
+  const groups = new Map(); tracks.forEach((_, k) => { const r = find(k); groups.get(r)?.push(k) ?? groups.set(r, [k]); });
+  for (const G of groups.values()) {
+    /* 이어진 선로에는 같은 기차가 다닌다. 100m 씩 끊은 기울기의 열에 아홉을 오를 수 있는 가장 약한 견인이다 */ const S = []; for (const k of G) { const P = tracks[k].P; for (let a = 0, b = 0; a < P.length; a++) { while (b < P.length - 1 && P[b][3] - P[a][3] < 100) b++; if (P[b][3] - P[a][3] > 60) S.push(abs(P[b][2] - P[a][2]) / (P[b][3] - P[a][3])); } } S.sort((a, b) => a - b); const need = S.length ? S[Math.floor(S.length * .9)] : 0, steep = PULL.find(v => v >= need) ?? PULL.at(-1);
+    const from = new Map(); let n = 0; for (const k of G) { from.set(k, n); n += tracks[k].P.length; } const local = i => from.get(all[i].k) + all[i].j, rows = [], bound = [], g = new Float64Array(n), w = new Float64Array(n);
+    for (const k of G) { const P = tracks[k].P, a = from.get(k); P.forEach((p, j) => { g[a + j] = p[2]; w[a + j] = STEP; rows.push({ i: [a + j], v: [1] }); }); } const m0 = rows.length, hold = (i, v) => rows.push({ i, v });
+    for (const k of G) { const P = tracks[k].P, a = from.get(k); for (let j = 1; j < P.length; j++) { const d = P[j][3] - P[j - 1][3]; hold([a + j - 1, a + j], [-1 / d / steep, 1 / d / steep]); if (j > 1) { const e = P[j - 1][3] - P[j - 2][3], f = 2 * round / (d + e); hold([a + j - 2, a + j - 1, a + j], [f / e, -f / e - f / d, f / d]); } } }
+    for (const { i, o, t, room } of links) if (find(all[i].k) === find(G[0])) hold([local(i), local(o), local(o) + 1], [1 / room, -(1 - t) / room, -t / room]);
+    /* 안쪽에서 벽으로 다가가며 푼다(내점법). 반듯한 선은 늘 모든 조건을 지키므로 거기서 시작한다 */
+    const solve = solver(n, rows), mean = g.reduce((s, v) => s + v, 0) / n; let h, count = 0; const dot = (r, x) => { let s = 0; for (let q = 0; q < r.i.length; q++) s += r.v[q] * x[r.i[q]]; return s; };
+    const cost = (h, mu, eps) => { let c = 0; for (let k = 0; k < n; k++) c += w[k] * hypot(h[k] - g[k], eps); for (let r = m0; r < rows.length; r++) { const s = dot(rows[r], h); if (!(s > -1 && s < 1)) return Infinity; c -= mu * log(1 - s * s); } return c; };
+    for (let turn = 0; turn < 4; turn++) { if (turn) { let moved = 0; for (let k = 0; k < n; k++) { const v = h[k] - g[k] > SPAN ? STEP * .001 : STEP; if (v !== w[k]) { w[k] = v; moved++; } } if (!moved) break; } h = new Float64Array(n).fill(mean);
+    for (let mu = max(1, abs(Math.max(...g) - Math.min(...g))), eps = mu; ; mu = max(1e-4, mu * .35), eps = max(soft, mu * .5)) { for (let it = 0; it < 40; it++) { const W = new Float64Array(rows.length), b = new Float64Array(n); for (let k = 0; k < n; k++) { const q = h[k] - g[k], l = hypot(q, eps); b[k] -= w[k] * q / l; W[k] = w[k] * eps * eps / (l * l * l) + 1e-7; } for (let r = m0; r < rows.length; r++) { const s = dot(rows[r], h), u = 1 - s * s, f = mu * 2 * s / u, { i, v } = rows[r]; W[r] = mu * (2 + 2 * s * s) / (u * u); for (let q = 0; q < i.length; q++) b[i[q]] -= f * v[q]; }
+        const d = solve(W, b); let slope = 0; for (let k = 0; k < n; k++) slope += b[k] * d[k]; count++; if (slope < 1e-3 * (1 + mu)) break; const c0 = cost(h, mu, eps); let t = 1, next; for (; t > 1e-9; t *= .5) { next = h.map((v, k) => v + d[k] * t); if (cost(next, mu, eps) <= c0 - .1 * t * slope) break; } if (t <= 1e-9) break; h = next; } if (mu <= 1e-4) break; } }
+    for (const k of G) { const t = tracks[k], a = from.get(k); t.h = h.slice(a, a + t.P.length); t.pull = steep; t.need = need; t.count = count; }
+  }
+  return { links, groups: [...groups.values()] };
+}
