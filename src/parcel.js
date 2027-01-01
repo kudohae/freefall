@@ -2,7 +2,7 @@
    녹화는 1/1000m 와 정수로 바꾼 뒤 앞 장과의 차이만 적고 눌러 담는다. 1분이 110KB 에서 30KB 안팎이 된다 */
 import { FIT } from './plan.js'; import { WORLDS } from './worlds.js';
 const { min, max, round } = Math, clamp = (x, a, b) => min(b, max(a, x));
-/* 비행의 물리나 점수 셈이 바뀌어 옛 기록과 견줄 수 없게 되면 올린다. 리더보드는 같은 번호끼리만 줄 세운다 */ export const VER = 2;
+/* 비행의 물리나 점수 셈이 바뀌어 옛 기록과 견줄 수 없게 되면 올린다. 리더보드는 같은 번호끼리만 줄 세운다 */ export const VER = 3;
 /* tape.js 의 것과 같다(시험이 지킨다). 서버가 몸의 물리까지 싣지 않도록 여기 적는다 */ export const HZ = 20, WIDE = 6, FINE = 27, MM = 1000, /* 받아 주는 가장 많은 장 수(20분) */ LONGEST = 1200 * HZ + 1;
 const press = async (b, S, most = Infinity) => { const r = new Blob([b]).stream().pipeThrough(new S('gzip')).getReader(), o = []; let n = 0; for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > most) { r.cancel().catch(() => {}); throw new Error('너무 큼'); } o.push(value); } const a = new Uint8Array(n); n = 0; for (const c of o) { a.set(c, n); n += c.length; } return a; };
 export async function pack({ n, P, Q }) {

@@ -18,7 +18,7 @@ export class Plan {
   settle() { const { w } = this, s = this.site = SITES[w.id]; this.usual = usual(s, w.n); this.T = this.usual + w.dT; this.full = most(s, this.T); const D = this.D = daylight(s, w.n); this.h = clamp(w.part === null ? w.h : this.hours[w.part][1], D.up, D.down); const c = { T: this.T, speed: w.speed, dir: w.dir, fall: w.fall, lift: w.lift / 100 }; /* 해가 진 뒤로는 가지 않는다 */ const at = min(this.now, D.down); this.wet = w.wet; this.sky = sky(s, w.n, at, { ...c, q: this.wet * this.full }, D); return this; }
   /* 시각을 고르면 같은 시각이라도 거기서 새로 시작한다 */ set(o) { if ('h' in o) this.turn++; Object.assign(this.w, o); return this.settle(); }
   /* 이것이 같으면 같은 바람, 같은 구름, 같은 눈이다 */ get key() { const { id, n, dT, wet, speed, dir, fall, lift, hours } = this.w; return [id, n, this.h, dT, wet, speed, dir, fall, lift, lift ? hours : 0, this.turn].join(); }
-  /* 땅에 쌓인 것을 정하는 원인(past.js) */ get past() { const { n, dT, fall, lift, hours } = this.w; return { n, h: this.h, dT, fall, wet: this.wet, lift: lift / 100, hours: lift ? hours : 0, el: this.sky.sun.el }; }
+  /* 땅에 쌓인 것을 정하는 원인(past.js) */ get past() { const { n, dT, fall, lift, hours, speed } = this.w; return { n, speed, h: this.h, dT, fall, wet: this.wet, lift: lift / 100, hours: lift ? hours : 0, el: this.sky.sun.el }; }
   /* 이 날씨로 푼 바람 */ ride(air) { this.air = air; air.same = this.key; }
   /* 고른 시각에서 지난 시간(초) */ get gone() { const { air } = this; return air && air.same === this.key ? air.t : 0; }
   get now() { return round(this.h * 60) / 60 + this.gone / 3600; }

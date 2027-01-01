@@ -1,6 +1,6 @@
 /* 눈사태. 비탈의 눈은 제 무게가 붙은 힘을 넘으면 떨어진다. 한 군데가 끊어지면 그 몫을 옆이 떠맡으므로 약한 옆까지 이어 끊어져 한 판이 된다.
    미끄러지기 시작하면 마찰이 줄어 골을 따라 달리고, 마찰과 공기의 저항이 비탈을 이기면 멈추어 쌓인다(Voellmy 1955). 앞의 눈을 쓸어 함께 간다 */
-import { bears, SPONGE } from './coat.js';
+import { bears, lies, SPONGE } from './coat.js';
 const { min, max, hypot, sqrt, floor, exp } = Math, G = 9.81;
 /* 미끄러지는 눈의 마찰과, 빠르기의 제곱으로 느는 저항(m/s²). 마른 눈과 젖은 눈. 저항은 흐르는 눈이 깊을수록 작다. 그래서 큰 눈사태가 빠르다. 흐르는 눈의 빽빽함(kg/m³) */ const MU = [.2, .32], DRAG = [2500, 1200]; export const FLOW = 300;
 /* 이웃이 끊어지면 몫을 떠맡아 이만큼 약해진 것과 같다 */ const SPREAD = .72;
@@ -16,4 +16,4 @@ export function run(c, L) {
 }
 /* dt 초가 갔다. 그사이에 다다른 눈을 내려놓는다. 가라앉지 못한 가루는 바람에 실린다. 끝나지 않은 것은 남는다 */ export function settle(c, dt = 1e9) { if (!c.going?.length) return; const { S, R, L, K } = c; c.going = c.going.filter(o => { if ((o[0] -= dt) > 0) return true; const [, p, g, h] = o, fine = h > g * .03 ? 0 : g * .02, a = g - fine; R[p] = (S[p] + a) / (S[p] / R[p] + a / 420); S[p] += a; L[p] += h; K[p] += fine; return false; }); }
 /* 산 전체를 훑어 끊어진 판을 찾아 흘려보낸다. 한 번에 most 개까지 */
-export function sweep(c, most = 3) { const out = []; for (let i = 0; i < c.order.length && out.length < most; i++) { const k = c.order[i]; if (c.S[k] < 15 || c.ny[k] > .86 || c.ny[k] < .5) continue; if (c.S[k] <= bears(c, k)) continue; const L = slab(c, k); if (L.length) { const r = run(c, L); /* 100톤이 안 되는 것은 멀리서 보이지도 들리지도 않는다 */ if (r.far > 40 && r.mass > 1e5) out.push(r); } } return out; }
+export function sweep(c, most = 3) { const out = []; for (let i = 0; i < c.order.length && out.length < most; i++) { const k = c.order[i]; const up = lies(c, k); if (c.S[k] < 15 || up > .86 || up < .5) continue; if (c.S[k] <= bears(c, k)) continue; const L = slab(c, k); if (L.length) { const r = run(c, L); /* 100톤이 안 되는 것은 멀리서 보이지도 들리지도 않는다 */ if (r.far > 40 && r.mass > 1e5) out.push(r); } } return out; }
