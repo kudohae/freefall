@@ -13,5 +13,5 @@ export async function load(text, vault, store) {
     Object.assign(f, { t: g.t, when: g.when, done: !!g.done, taped: !!tape, long: Number.isFinite(g.long) ? g.long : 0, line: tape ? path(g.line) : null }); if (typeof g.sent === 'string') f.sent = g.sent.slice(0, 40); /* 루트의 번호는 비어 있으면 그대로, 차 있으면 다음 번호로 */ const p = Number.isInteger(g.p) && g.p > 0 && tape && f.done ? g.p : 0; if (p && !vault.of(f.map).some(m => m.p === p)) f.p = p; await vault.add(f, tape); if (p && !f.p) vault.route(f); added++;
   }
   /* 이 브라우저에 이름이 없을 때만 이어받는다 */ if (!store.get('me', null)?.name && /^[0-9a-f]{64}$/.test(o.me?.key) && typeof o.me.name === 'string') store.set('me', { key: o.me.key, name: o.me.name });
-  const own = store.get('own', {}); let moved = false; for (const [k, s] of Object.entries(o.own ?? {})) if (!own[k] && [s?.x, s?.z, s?.deg].every(Number.isFinite)) { own[k] = { x: s.x, z: s.z, deg: s.deg }; moved = true; } if (moved) store.set('own', own); return { added, same, bad };
+  const own = store.get('own', {}); let moved = false; for (const [k, s] of Object.entries(o.own ?? {})) if (!own[k] && [s?.x, s?.z, s?.deg].every(Number.isFinite)) { own[k] = { x: s.x, z: s.z, deg: s.deg, ...[s.to?.x, s.to?.z].every(Number.isFinite) && { to: { x: s.to.x, z: s.to.z } } }; moved = true; } if (moved) store.set('own', own); return { added, same, bad };
 }
