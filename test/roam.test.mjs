@@ -1,0 +1,7 @@
+/* 몸 없이 다니는 카메라와, 그 자리에 몸이 생기는 것 */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { Roam } from '../src/roam.js';
+const con = (...k) => ({ look: { yaw: 0, pitch: 0 }, key: new Set(k), dx: 0, dy: 0, dw: 0, speed: 1 }), run = (r, c, s) => { for (let i = 0; i < s * 60; i++) r.frame(c, 1 / 60); return r.at; };
+/* y=0 이 바닥이고 z<-10 이 벽 속인 곳 */ const g = { bed: () => 0, gap: (p, n) => { const a = p[1], b = p[2] + 10; n.fill(0); if (a < b) { n[1] = 1; return a; } n[2] = 1; return b; } };
+test('보는 쪽으로 가고, 벽도 땅도 지나간다', () => { const r = new Roam(); r.start([0, 5, 0]); const c = con('KeyW'), a = run(r, c, 2); assert.ok(a[2] < -40 && Math.abs(a[1] - 5) < 1e-6); c.look.pitch = -1.5; run(r, c, 2); assert.ok(r.at[1] < -20); });
+test('비스듬히 눌러도 빠르기는 같고, 휠로 바꾼다', () => { const r = new Roam(); r.start([0, 0, 0]); run(r, con('KeyW', 'KeyD', 'Space'), 2); assert.ok(Math.abs(Math.hypot(...r.v) - 25) < .1); const c = con(); c.dw = 2; assert.equal(r.frame(c, 1 / 60), true); assert.ok(r.pace > 35); c.dw = 99; r.frame(c, 1 / 60); assert.equal(r.pace, 600); });
+test('바닥이 가까우면 서고, 높으면 그 자리에 뜨고, 벽에서는 비켜 주고, 속에서는 생기지 않는다', () => { const r = new Roam(), at = (...p) => { r.start(p); return r.body(g); }; assert.equal(at(0, 1.6, 0).high, 0); assert.deepEqual(at(3, 50, 0), { x: 3, y: 50, z: 0, high: 50 }); const w = at(0, 50, -9.8); assert.ok(w.z >= -9.01 && w.z < -8.9); assert.ok(at(0, 1.5, -9.9).z > -9.65); assert.equal(at(0, 50, -11), null); assert.equal(at(0, -1, 0), null); });

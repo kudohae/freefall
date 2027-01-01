@@ -1,9 +1,9 @@
 /* 그날의 하늘. 고르는 것은 원인(날짜, 시각, 기온, 수증기, 상공풍, 감률)뿐이고 해의 자리와 나머지 날씨는 여기서 나온다. 브리핑이 보여 주는 값과 몸이 타는 공기가 모두 이 하나다.
-   평년값은 어림이다. 관측 자료를 구하면 바꾼다 */
+   평년값은 관측소의 1991~2020년(없으면 1981~2010년) 평균에 맞췄다: 인터라켄, 라우터브루넨, 융프라우요흐 / 글라루스, 센티스 / 샤모니 / 요세미티 본부, 투올러미 초원 */
 import { press, column, vapor, thick } from './body.js'; import { layer } from './flow.js'; import { column as rise } from './drops.js';
 const { sin, cos, tan, asin, atan2, exp, log, min, max, sqrt, PI, round, floor } = Math, R = PI / 180, clamp = (x, a, b) => min(b, max(a, x));
-/* z: 평년값을 잰 높이, year: 연평균, half: 여름과 겨울 차이의 절반, swing: 맑은 날 낮과 밤의 차이, rain: 한겨울과 한여름에 전선이 지나는 날의 몫 */
-export const SITES = { lauterbrunnen: { lat: 46.56, lon: 7.91, zone: 'Europe/Zurich', z: 800, year: 8.2, half: 9, swing: 10, rain: [.42, .46] }, walensee: { lat: 47.14, lon: 9.2, zone: 'Europe/Zurich', z: 420, year: 10.2, half: 9.3, swing: 9, rain: [.42, .46] }, chamonix: { lat: 45.9, lon: 6.87, zone: 'Europe/Paris', z: 1040, year: 7.3, half: 9.2, swing: 12, rain: [.42, .4] }, yosemite: { lat: 37.74, lon: -119.57, zone: 'America/Los_Angeles', z: 1200, year: 12.3, half: 9, swing: 17, rain: [.36, .02] } };
+/* z: 평년값을 잰 높이, year: 연평균, half: 여름과 겨울 차이의 절반, swing: 맑은 날 낮과 밤의 차이, drop: 1km 오를 때 기온이 주는 정도(연평균, 여름과 겨울 차이의 절반. 겨울에는 찬 공기가 골짜기에 고여 덜 준다), rain: 한겨울과 한여름에 전선이 지나는 날의 몫과 그 골짜기에 비가 드는 정도(바깥쪽 산이 막으면 준다) */
+export const SITES = { lauterbrunnen: { lat: 46.56, lon: 7.91, zone: 'Europe/Zurich', z: 800, year: 8.2, half: 9.1, swing: 10, drop: [5.2, .95], rain: [.36, .42, .8] }, walensee: { lat: 47.14, lon: 9.2, zone: 'Europe/Zurich', z: 420, year: 9.8, half: 9.3, swing: 9, drop: [4.75, 1.3], rain: [.38, .43, .88] }, chamonix: { lat: 45.9, lon: 6.87, zone: 'Europe/Paris', z: 1040, year: 7.3, half: 9.35, swing: 12, drop: [5.2, .95], rain: [.37, .36, 1] }, yosemite: { lat: 37.74, lon: -119.57, zone: 'America/Los_Angeles', z: 1200, year: 13.1, half: 9.8, swing: 17, drop: [5.75, 1.35], rain: [.42, .03, 1.1] } };
 /* 그 나라 시계가 세계시보다 앞선 시간. 서머타임까지 */ const offs = {}; const off = (zone, ms) => { const k = zone + floor(ms / 864e5); return offs[k] ??= (() => { const p = Object.fromEntries(new Intl.DateTimeFormat('en', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(ms).map(x => [x.type, +x.value])); return (Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - ms) / 36e5; })(); };
 export const YEAR = 2026, dateOf = n => new Date(Date.UTC(YEAR, 0, n));
 /* 해의 자리. n: 올해 며칠째, h: 그곳 시계. az: 북에서 시계 방향, el: 높이(도) */
@@ -13,7 +13,7 @@ export function sun(s, n, h) {
 }
 /* 해가 뜨고 지고 가장 높은 때 */ export function daylight(s, n) { let up = null, down = null, top = 0, best = -99, was = sun(s, n, 0).el; for (let h = 1 / 30; h <= 24; h += 1 / 30) { const e = sun(s, n, h).el; if (was < -.83 && e >= -.83) up = h; if (was >= -.83 && e < -.83) down = h; if (e > best) { best = e; top = h; } was = e; } return { up, down, top, best }; }
 const mix = (q, p) => q * p / (622 + q), ratio = (e, p) => 622 * e / (p - e);
-/* 그날 낮의 평균 기온과 고를 수 있는 폭 */ export const usual = (s, n) => s.year + s.half * cos(2 * PI * (n - 201) / 365), SPAN = 9;
+/* 그날 낮의 평균 기온과 고를 수 있는 폭 */ export const usual = (s, n) => s.year + s.half * cos(2 * PI * (n - 201) / 365), SPAN = 9, /* 그 무렵의 평균 기온감률(도/km) */ lapse = (s, n) => s.drop[0] + s.drop[1] * cos(2 * PI * (n - 201) / 365);
 const sway = (s, n, h, D) => { const w = s.swing * (.75 + .25 * cos(2 * PI * (n - 201) / 365)), p = D.top + 2.6, u = ((h - p) % 24 + 36) % 24 - 12; return w / 2 * (cos(2 * PI * u / 24) + .18 * cos(4 * PI * u / 24)); };
 /* 골짜기 공기가 담을 수 있는 수증기의 끝(g/kg). 그날 평균 기온에서 다 찬 만큼이다 */
 export const most = (s, T) => ratio(vapor(T), press(s.z));

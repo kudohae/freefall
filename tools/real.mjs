@@ -1,0 +1,15 @@
+/* 맵의 숫자를 현실과 나란히 적는다. 쓰는 법: node tools/real.mjs [맵이름 ...]. 새 맵을 넣을 때는 REAL 에 그곳의 관측값부터 적는다 */
+import { Past } from '../src/past.js'; import { SITES, usual, lapse } from '../src/almanac.js'; import { sow, bole, WOODS } from '../src/grove.js'; import { world, cover } from '../test/world.mjs';
+/* 관측소마다 [이름, 해발, 1월 기온, 7월 기온, 한 해 강수(mm), 1mm 넘게 온 날]. 모르면 null. 투올러미의 강수는 공원 안내의 것이다(관측소는 산그늘에 있어 757mm). lake: 가장 큰 호수의 [가장 깊은 데, 평균 깊이] */
+const REAL = {
+  lauterbrunnen: { at: [['인터라켄', 577, 0, 18.6, 1178, 127], ['라우터브루넨', 818, null, null, 1207, 137], ['그린델발트', 1158, null, null, 1450, 145], ['융프라우요흐', 3580, -12.5, .4, null, null]] },
+  walensee: { at: [['글라루스', 517, 0, 18.3, 1494, 142], ['센티스', 2490, -6.8, 6.4, 2840, 168]], lake: [151, 105] },
+  chamonix: { at: [['샤모니', 1042, -2.2, 16.5, 1281, 128]] }, yosemite: { at: [['공원 본부', 1224, 3.3, 22.9, 940, null], ['투올러미 초원', 2650, -2.9, 12.8, 1300, null]] } };
+const no = (v, d = 0) => v === null ? '?' : v.toFixed(d), median = a => a.sort((x, y) => x - y)[a.length >> 1];
+for (const id of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(REAL)) {
+  const s = SITES[id], { at, lake } = REAL[id], g = world(id), W = 40, H = new Float32Array(W * W).map((_, i) => 400 + i % W * 95), p = new Past({ W, H, D: new Uint8Array(W * W), P: new Uint8Array(W * W), tree: 2150 }, 600, id), t = p.table, row = at.map(([, z]) => p.z.findIndex(q => q >= z - 50) * 28 + 4), water = at.map(() => 0), days = at.map(() => 0), deep = at.map(() => 0), o = new Float64Array(8), step = t.step.bind(t); console.log(`\n${id}`);
+  /* 한 해를 겪게 한다 */ let today; p.season(-120, 0); t.step = (dt, wx) => { row.forEach((k, i) => { wx.at(k, 0, o); today[i] += (o[3] + o[4]) * dt; }); step(dt, wx); }; for (let d = -119; d <= 245; d++) { today = at.map(() => 0); p.pass(d); row.forEach((k, i) => { water[i] += today[i]; if (today[i] >= 1) days[i]++; deep[i] = Math.max(deep[i], t.S[k] / t.R[k] * 100); }); }
+  at.forEach(([name, z, jan, jul, mm, wet], i) => { const T = n => usual(s, n) - lapse(s, n) * (z - s.z) / 1000; console.log(`  ${name} ${z}m (게임 / 현실): 1월 ${no(T(15), 1)} / ${no(jan, 1)}도, 7월 ${no(T(197), 1)} / ${no(jul, 1)}도, 강수 ${no(water[i])} / ${no(mm)}mm, ${days[i]} / ${no(wet)}일, 눈 가장 깊을 때 ${no(deep[i])}cm`); });
+  if (lake && g.deep) { let hi = 0, sum = 0, n = 0; for (const v of g.deep) if (v > 30) { hi = Math.max(hi, v); } for (const v of g.deep) if (v) { sum += v; n++; } console.log(`  호수: 가장 깊은 데 ${no(hi)} / ${lake[0]}m, 평균 ${no(sum / n)} / ${lake[1]}m`); }
+  if (WOODS[id]) { const { T, map } = sow({ half: g.half, at: (x, z) => g.height(x, z), wet: (x, z) => g.wet(x, z), tree: WOODS[id], cover: cover(id, g.half) }), h = []; for (let i = 3; i < T.length; i += 4) h.push(T[i] % 64); let full = 0, n = 0; for (const d of map.D) if (d > 200) full++; for (let i = 0; i < T.length; i += 4) if (map.D[Math.floor((T[i + 2] + g.half) / 10) * map.W + Math.floor((T[i] + g.half) / 10)] > 200) n++; const m = median(h); console.log(`  숲: 맵의 ${no(map.D.filter(d => d > 60).length / map.D.length * 100)}%, 빽빽한 데 1ha 에 ${no(n / full * 100)}그루, 가운데 키 ${no(m, 1)}m, 그 나무의 가슴높이 지름 ${no(bole(1.3 / m) * m * 200)}cm`); }
+}

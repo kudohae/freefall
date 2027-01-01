@@ -1,10 +1,10 @@
 /* 힘이 풀린 몸. 부딪힌 순간의 관절 자리와 빠르기를 그대로 이어받아, 뼈 길이와 관절의 한계만 지키며 떨어진다. 정해 둔 동작은 없다.
    점 열여섯 개가 뼈로 이어져 있다. 화면은 모른다. 세상 좌표: x 동, y 위, z 남 */
-import { LEN, G, WATER } from './body.js'; import { DT } from './flight.js';
+import { LEN, G, WATER, MASS as HEAVY } from './body.js'; import { DT } from './flight.js';
 const STILL = [0, 0, 0], { min, max, hypot, sqrt } = Math, N = 16, SUB = 10;
 /* 허리, 두 어깨, 등, 머리, 두 엉덩이, 꽁무니, 왼팔꿈치 왼손목 오른팔꿈치 오른손목, 왼무릎 왼발목 오른무릎 오른발목 */
 export const [W, SL, SR, NB, HD, HL, HR, PB, EL, WL, ER, WR, KL, AL, KR, AR] = Array(N).keys();
-const MASS = [9, 5.5, 5.5, 6, 5.5, 5.5, 5.5, 6, 2.2, 1.8, 2.2, 1.8, 8, 4.7, 8, 4.7], INV = MASS.map(m => 1 / m), HEFT = MASS.reduce((a, b) => a + b);
+/* 토막마다의 몫을 나는 몸의 무게(body.js)에 맞춘다 */ const PARTS = [9, 5.5, 5.5, 6, 5.5, 5.5, 5.5, 6, 2.2, 1.8, 2.2, 1.8, 8, 4.7, 8, 4.7], MASS = PARTS.map(m => m * HEAVY / PARTS.reduce((a, b) => a + b)), INV = MASS.map(m => 1 / m), HEFT = MASS.reduce((a, b) => a + b);
 /* 길이가 바뀌지 않는 뼈 */ const BONE = [[W, SL], [W, SR], [W, NB], [SL, SR], [SL, NB], [SR, NB], [W, HL], [W, HR], [W, PB], [HL, HR], [HL, PB], [HR, PB], [SL, EL], [EL, WL], [SR, ER], [ER, WR], [HL, KL], [KL, AL], [HR, KR], [KR, AR]];
 /* 관절이 닿는 데와, 서로 뚫고 지나지 않는 몸: 두 점 사이의 가장 가까운 거리와 가장 먼 거리(m) */
 const BIG = 9, SPAN = [[HD, SL, .21, .36], [HD, SR, .21, .36], [HD, NB, .24, .42], [HD, W, .37, .47], [SL, HL, .44, .80], [SR, HR, .44, .80], [SL, HR, .50, .86], [SR, HL, .50, .86], [NB, PB, .46, .92], [SL, WL, .16, BIG], [SR, WR, .16, BIG], [HL, AL, .26, BIG], [HR, AR, .26, BIG], [KL, PB, .44, BIG], [KR, PB, .44, BIG], [KL, SL, .28, BIG], [KR, SR, .28, BIG], [KL, KR, .16, .80], [AL, AR, .13, BIG], [KL, AR, .13, BIG], [KR, AL, .13, BIG], [KL, W, .26, BIG], [KR, W, .26, BIG],

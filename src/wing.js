@@ -11,8 +11,8 @@ export const CUTS = [
 const mixp = (a, b, t) => [...a.map(([i, e, w]) => [i, e, w * (1 - t)]), ...b.map(([i, e, w]) => [i, e, w * t])], tri = (side, rear, ...p) => ({ side, rear, p });
 export const corners = (c, n) => { const S = [[3 + n * 3, 0, 1]], W = [[4 + n * 3, 1, 1]], H = [[9 + n * 3, 0, 1]], K = [[9 + n * 3, 1, 1]], A = [[10 + n * 3, 1, 1]], G = [...mixp(W, A, c.cuff), [9 + n * 3, 1, c.flap], [9 + n * 3, 0, -c.flap]]; return { S, W, H, K, A, G, /* 뒷단에서 가장 파인 곳 */ N: mixp(mixp(G, A, .45), mixp(H, K, .7), c.dip), T: [[10 + n * 3, 1, 1 + c.tail], [9 + n * 3, 1, -c.tail]] }; };
 for (const c of CUTS) { const [l, r] = [corners(c, 0), corners(c, 1)]; c.sail = [...[l, r].flatMap((q, n) => [tri(n, 0, q.S, q.W, q.H), tri(n, 0, q.H, q.W, q.G), tri(n, .5, q.H, q.G, q.N), tri(n, 1, q.H, q.N, q.A)]), tri(2, 1, l.H, l.A, r.H), tri(2, 1, r.H, l.A, r.A), tri(2, 1, l.A, l.T, r.T), tri(2, 1, l.A, r.T, r.A)]; }
-/* 날개가 짧아 각도에 따라 이렇게 힘을 받는다: 붙어 흐르는 몫, 가장자리에서 말려 드는 몫, 다 떨어졌을 때 판으로 받는 몫 */
-export const W = { KP: 1.9, KV: 2.4, PLATE: 1.2, STALL: .66, SOFT: .07, /* 스치는 저항, 접혀 펄럭이는 천의 저항, 앞으로 옮겨 걸리는 정도 */ RUB: .012, /* 부푼 천의 칸막이가 옆바람을 막는 정도 */ SKIN: .3, FLAP: .018, LEAD: .33, /* 뒤쪽 천은 앞 천이 아래로 꺾어 놓은 바람을 맞아 이만큼만 받는다 */ WASH: .72,
+/* 날개가 짧아 각도에 따라 이렇게 힘을 받는다: 붙어 흐르는 몫, 가장자리에서 말려 드는 몫, 다 떨어졌을 때 판으로 받는 몫. 앞의 둘은 폭²÷넓이가 1.5쯤인 날개의 이론값(1.9, 3.1)에 가깝다(Polhamus 1966) */
+export const W = { KP: 1.9, KV: 3.1, PLATE: 1.2, STALL: .66, SOFT: .07, /* 스치는 저항, 접혀 펄럭이는 천의 저항, 앞으로 옮겨 걸리는 정도 */ RUB: .012, /* 부푼 천의 칸막이가 옆바람을 막는 정도 */ SKIN: .3, FLAP: .018, LEAD: .33, /* 뒤쪽 천은 앞 천이 아래로 꺾어 놓은 바람을 맞아 이만큼만 받는다 */ WASH: .72,
   /* 부푼 천이 팔다리와 몸을 매끈하게 감싸 줄이는 저항 */ SLEEK: .9, /* 한 배로 부푸는 데 지나는 거리(m), 새는 빠르기(m/s) */ GULP: 14, LEAK: 4 };
 const V = [new Float64Array(3), new Float64Array(3), new Float64Array(3)];
 export const corner = (f, q, o) => { o[0] = o[1] = o[2] = 0; for (const [i, e, w] of q) { const P = e ? f.b : f.a, j = i * 3; o[0] += P[j] * w; o[1] += P[j + 1] * w; o[2] += P[j + 2] * w; } return o; };

@@ -3,14 +3,16 @@
    자세 q(14): 가슴 비틀기, 가슴 젖히기, 그리고 왼손·오른손(어깨에서)·왼발·오른발(엉덩이에서)의 자리. 손발의 x 는 바깥쪽이 + */
 import { CUTS, sails, sleek, cloth } from './wing.js';
 const { sqrt, hypot, min, max, sin, cos, abs } = Math;
-export const G = 9.81, MASS = 80, NQ = 14, NS = 15;
+export const G = 9.81, NQ = 14, NS = 15;
 export const LIMB = { LH: 2, RH: 5, LF: 8, RF: 11 };
 export const PART = ['head', 'chest', 'pelvis', 'uarmL', 'farmL', 'handL', 'uarmR', 'farmR', 'handR', 'thighL', 'shankL', 'footL', 'thighR', 'shankR', 'footR'];
 export const LEN = { uarm: .28, farm: .26, thigh: .43, shank: .42 };
 export const WAIST = -.22;
 const both = a => [...a, ...a], sides = (h, l) => [...both(h), ...both(l)];
+/* 몸(kg)과, 토막마다 걸친 것: 헬멧과 고글 1.2, 어깨에서 허리까지 걸친 배낭 8.5(천 4.5, 배낭과 끈 4. 가슴과 골반에 나눈다), 옷 .6, 장갑 .25씩, 신발 .6씩 */
+const BODY = 78, WORN = [1.2, 5, 4.1, ...sides([0, 0, .25], [0, 0, .6])]; export const MASS = BODY + WORN.reduce((a, b) => a + b), /* 윙슈트의 무게 */ SUIT = 3.5;
 /* 토막 무게, 굵기, 원기둥에 가로로 부는 바람의 저항 계수, 끝을 맞바람에 세웠을 때의 저항 면적 */
-const M = [.069, .216, .219, ...sides([.027, .016, .006], [.142, .043, .014])].map(x => x * MASS);
+const M = [.069, .216, .219, ...sides([.027, .016, .006], [.142, .043, .014])].map((x, i) => x * BODY + WORN[i]);
 const DIA = [.17, 0, 0, ...sides([.09, .075, 0], [.15, .105, 0])], CD = [.6, 0, 0, ...sides([1.05, 1.05, 0], [1, 1.05, 0])], END = [.018, 0, 0, ...sides([.003, .003, 0], [.008, .005, 0])];
 /* 몸통은 판으로 본다: 옆, 끝, 앞뒤에서 맞을 때의 저항 면적 */
 const SLAB = { 1: [.055, .075, .34 * .27 * 1.2], 2: [.055, .07, .31 * .33 * 1.2] }, OWN = [.12, .25, .3];

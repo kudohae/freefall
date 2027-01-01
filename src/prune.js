@@ -1,0 +1,12 @@
+/* 지은 것과 나무가 한자리를 차지하지 않게 한다. 나무의 자리는 측량과 숲의 지도에서 오지만 키는 어림이라(grove.js), 지붕이나 다리에 가지가 걸리는 나무는 키를 걸리지 않을 만큼 낮춘다. 그래도 걸리거나 지붕 밑에 선 나무는 베어 낸 것으로 친다.
+   케이블과 철길도 그렇다. 실제로도 케이블 밑과 철길 옆은 나무를 베어 둔다 */
+import { crown } from './grove.js'; const { floor, hypot, max, min } = Math, AT = [.08, .2, .35, .5, .65, .8, .95];
+export function prune(G, W) {
+  const { T } = G, seen = new Set(), n = [0, 0, 0]; let cut = 0, gone = 0; const look = (x0, z0, x1, z1, f) => G.trees(x0, z0, x1, z1, k => { if (seen.has(k) || !T[k * 4 + 3]) return; f(k); });
+  /* 나무 k 가 키 h 일 때 걸리는가 */ const caught = (k, h, kind) => { const x = T[k * 4], y = T[k * 4 + 1], z = T[k * 4 + 2]; for (const t of AT) { const r = crown(kind, t) * h + .15; if (W.nearer([x, y + t * h, z], n, r, 8) < r) return true; } return false; };
+  const fit = k => { seen.add(k); const i = k * 4, v = T[i + 3], kind = floor(v / 64), tall = v % 64, x = T[i], y = T[i + 1], z = T[i + 2]; if (W.top(x, z, y + tall + 1) > y + .8 || W.inside([x, y + 1, z])) { T[i + 3] = 0; gone++; return; } let h = tall; while (h > 4 && caught(k, h, kind)) h *= .84; if (h <= 4) { T[i + 3] = 0; gone++; } else if (h < tall) { T[i + 3] = kind * 64 + h; cut++; } };
+  for (const b of W.hull.values()) look(b[0] - 9, b[2] - 9, b[3] + 9, b[5] + 9, fit);
+  /* 줄: 아래로 3m, 옆으로 4m 를 비운다 */ for (const { line } of W.wires) for (let j = 1; j < line.length; j++) { const a = line[j - 1], b = line[j], dx = b[0] - a[0], dz = b[2] - a[2], L = dx * dx + dz * dz || 1; G.trees(min(a[0], b[0]) - 9, min(a[2], b[2]) - 9, max(a[0], b[0]) + 9, max(a[2], b[2]) + 9, k => { const i = k * 4, v = T[i + 3]; if (!v) return; const t = max(0, min(1, ((T[i] - a[0]) * dx + (T[i + 2] - a[2]) * dz) / L)), d = hypot(a[0] + dx * t - T[i], a[2] + dz * t - T[i + 2]), kind = floor(v / 64), h = v % 64; if (d > 4 + .3 * h) return; const room = a[1] + (b[1] - a[1]) * t - 3 - T[i + 1]; if (h <= room) return; if (room > 4) { T[i + 3] = kind * 64 + room; cut++; } else { T[i + 3] = 0; gone++; } }); }
+  for (const { line } of W.rails) for (let j = 1; j < line.length; j++) { const [ax, az] = line[j - 1], [bx, bz] = line[j], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1; G.trees(min(ax, bx) - 4, min(az, bz) - 4, max(ax, bx) + 4, max(az, bz) + 4, k => { const i = k * 4; if (!T[i + 3]) return; const t = max(0, min(1, ((T[i] - ax) * dx + (T[i + 2] - az) * dz) / L)); if (hypot(ax + dx * t - T[i], az + dz * t - T[i + 2]) < 3.2) { T[i + 3] = 0; gone++; } }); }
+  G.kept?.clear(); return { cut, gone };
+}

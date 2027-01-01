@@ -7,7 +7,7 @@ export function unpack(b, n) { const H = new Float32Array(n * n), N = n * n; for
 /* 물가가 물인 칸과 땅인 칸 사이에 오게 하는 깊이(m) */ export const EDGE = 1.5;
 export class Ground {
   constructor(near, far, T) { Object.assign(this, { near, far }, T); this.half = T.n * T.cell / 2; }
-  grid(H, n, u, v) { const i = min(n - 2, max(0, floor(u))), j = min(n - 2, max(0, floor(v))), a = min(1, max(0, u - i)), b = min(1, max(0, v - j)), k = j * n + i; /* 그리는 삼각형과 같은 두 면 */ return a + b < 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + n] - H[k]) * b : H[k + n + 1] + (H[k + n] - H[k + n + 1]) * (1 - a) + (H[k + 1] - H[k + n + 1]) * (1 - b); }
+  grid(H, n, u, v) { const i = min(n - 2, max(0, floor(u))), j = min(n - 2, max(0, floor(v))), a = min(1, max(0, u - i)), b = min(1, max(0, v - j)), k = j * n + i; /* 그리는 삼각형과 같은 두 면. 칸은 높이가 덜 다른 두 귀를 이어 접는다. 늘 같은 쪽으로 접으면 비스듬히 지나는 축대와 둑이 톱니가 된다 */ if (Math.abs(H[k] - H[k + n + 1]) < Math.abs(H[k + 1] - H[k + n])) return a > b ? H[k] + (H[k + 1] - H[k]) * a + (H[k + n + 1] - H[k + 1]) * b : H[k] + (H[k + n] - H[k]) * b + (H[k + n + 1] - H[k + n]) * a; return a + b < 1 ? H[k] + (H[k + 1] - H[k]) * a + (H[k + n] - H[k]) * b : H[k + n + 1] + (H[k + n] - H[k + n + 1]) * (1 - a) + (H[k + 1] - H[k + n + 1]) * (1 - b); }
   inside(x, z) { const h = this.half - this.cell; return x > -h && x < h && z > -h && z < h; }
   /* 호수의 깊이. 물가에서 0 이고 안쪽으로 갈수록 깊다(earth.js). 바다는 따로 없이 높이 0 아래가 물이다 */ depth(x, z) { const { deep: D, deepN: n } = this; if (!D || !this.inside(x, z)) return 0; const c = this.half * 2 / n; return max(0, this.grid(D, n, (x + this.half) / c - .5, (z + this.half) / c - .5) - EDGE); }
   /* 발이 닿는 바닥. 물속이면 물 밑이다 */ bed(x, z) { return this.rock(x, z) - (this.snow ? this.snow.sink(x, z) : 0); }

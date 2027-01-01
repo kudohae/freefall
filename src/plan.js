@@ -1,6 +1,6 @@
 /* 브리핑에서 고르는 것. 화면은 모른다(brief.js 가 그린다). 바란 것은 그대로 두고, 그날 그곳에서 되는 만큼만 쓴다. 그래서 날짜를 바꿨다 되돌리면 고른 것도 돌아온다.
    밤은 비행에 그려지기 전까지 고를 수 없다. 구름, 안개, 비, 눈은 고르는 것이 아니다. 기온과 수증기와 전선을 고르면 그 결과로 생긴다 */
-import { SITES, SPAN, dateOf, daylight, usual, most, sky } from './almanac.js'; import { falls, lip } from './survey.js';
+import { SITES, SPAN, dateOf, daylight, usual, lapse, most, sky } from './almanac.js'; import { falls, lip } from './survey.js';
 const { min, max, sin, cos, floor, ceil, round } = Math, clamp = (x, a, b) => min(b, max(a, x));
 /* 시각을 초까지 적는다. 흐르는 것이 보인다 */ export const ticking = h => { const t = floor(h * 3600 + 1e-3) % 86400, two = v => String(v).padStart(2, '0'); return `${two(floor(t / 3600))}:${two(floor(t / 60) % 60)}:${two(t % 60)}`; };
 export const num = v => round(v).toLocaleString('ko').replace('-', '−'), dec = (v, n = 1) => v.toFixed(n).replace(/^-(0\.?0*)$/, '$1').replace('-', '−'), clock = h => { const m = round(h * 60) % 1440; return `${String(floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -16,7 +16,7 @@ export class Plan {
   constructor(old) { this.w = { ...WISH }; this.turn = 0; this.air = null; if (old && SITES[old.id]) { this.w.id = old.id; for (const k in FIT) if (Number.isFinite(old[k])) this.w[k] = clamp(old[k], ...FIT[k]); this.w.spot = round(this.w.spot); if ('part' in old) this.w.part = [0, 1, 2, 3].includes(old.part) ? old.part : null; } this.settle(); }
   /* 바란 것에서 그날 되는 것을 구한다 */
   settle() { const { w } = this, s = this.site = SITES[w.id]; this.usual = usual(s, w.n); this.T = this.usual + w.dT; this.full = most(s, this.T); const D = this.D = daylight(s, w.n); this.h = clamp(w.part === null ? w.h : this.hours[w.part][1], D.up, D.down); const c = { T: this.T, speed: w.speed, dir: w.dir, fall: w.fall, lift: w.lift / 100 }; /* 해가 진 뒤로는 가지 않는다 */ const at = min(this.now, D.down); this.wet = w.wet; this.sky = sky(s, w.n, at, { ...c, q: this.wet * this.full }, D); return this; }
-  /* 시각을 고르면 같은 시각이라도 거기서 새로 시작한다 */ set(o) { if ('h' in o) this.turn++; Object.assign(this.w, o); return this.settle(); }
+  /* 시각을 고르면 같은 시각이라도 거기서 새로 시작한다 */ set(o) { if ('h' in o) this.turn++; /* 날짜나 곳이 바뀌면 그 무렵의 기온감률로 간다. 고른 만큼의 차이는 그대로 둔다 */ const was = lapse(SITES[this.w.id], this.w.n); Object.assign(this.w, o); if (!('fall' in o) && ('n' in o || 'id' in o)) this.w.fall = clamp(this.w.fall + lapse(SITES[this.w.id], this.w.n) - was, ...FIT.fall); return this.settle(); }
   /* 이것이 같으면 같은 바람, 같은 구름, 같은 눈이다 */ get key() { const { id, n, dT, wet, speed, dir, fall, lift, hours } = this.w; return [id, n, this.h, dT, wet, speed, dir, fall, lift, lift ? hours : 0, this.turn].join(); }
   /* 땅에 쌓인 것을 정하는 원인(past.js) */ get past() { const { n, dT, fall, lift, hours, speed } = this.w; return { n, speed, h: this.h, dT, fall, wet: this.wet, lift: lift / 100, hours: lift ? hours : 0, el: this.sky.sun.el }; }
   /* 이 날씨로 푼 바람 */ ride(air) { this.air = air; air.same = this.key; }
