@@ -10,7 +10,7 @@ export const HEAR = TONES.map((t, i) => i ? { name: t.name, lo: t.from, hi: t.to
 /* 경보 셋의 소리: [번갈아 나는 음(Hz), 사이(초), 몇 번] */ export const BELLS = [[[1300], .26, 6], [[1700], .13, 10], [[1900, 2500], .105, 14]]; export const TOP = 1000, APART = 50;
 /* 고글이 비추는 빛의 색. 흰색은 게임이 보여 주는 글자와 섞이므로 없다 */ export const INKS = [['초록', '#3dff93'], ['노랑', '#ffe81f'], ['주황', '#ff9d2e'], ['빨강', '#ff5f4d'], ['하늘', '#52dcff']];
 /* 가장 어두운 밝기 */ export const DIM = .2;
-/* 값을 놓을 수 있는 자리. 고글의 표시 영역은 화면 가운데에 있고 그 밖에는 비치지 않는다 */ export const AREA = [[.3, .7], [.2, .74]];
+/* 값을 놓을 수 있는 자리. 고글의 화면에서 어디가 되는지는 dash.js 의 place 가 정한다 */ export const AREA = [[.3, .7], [.2, .74]];
 /* 처음 값. show 의 두 수는 화면에서의 자리(왼쪽과 위에서 잰 몫)다 */
 export const FIRST = { eye: { on: 1, show: { fwd: [.3, .4], down: [.3, .54], ratio: [.7, .4] }, ink: 0, lum: 1, size: 1, name: 1, mark: 1, hz: 4 }, tone: { of: 1, range: {}, quiet: 36, talk: 0 }, wrist: { on: 1, show: 'alt', unit: 'm' }, alarm: { on: 1, at: [600, 400, 250], use: [1, 1, 1] }, rec: { on: 1, show: { g: 1, speed: 1, angle: 1 } } };
 /* 커리어와 강습에서는 진로 표식만 있다. 배우는 동안 다른 소리와 숫자가 끼어들지 않는다 */ export const BARE = { eye: { ...FIRST.eye, show: {} }, tone: { ...FIRST.tone, of: 0 }, wrist: { ...FIRST.wrist, on: 0 }, alarm: { ...FIRST.alarm, on: 0 }, rec: { on: 0, show: {} } };
