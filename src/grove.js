@@ -63,6 +63,7 @@ export class Grove {
     const { R } = this, i = k * 8, s = R[i + 3], a = R[i + 4], c = cos(a), q = sin(a), X = p[0] - R[i], y = p[1] - R[i + 1], Z = p[2] - R[i + 2], x = c * X - q * Z, z = q * X + c * Z; let best = -FAR, f = null; for (const g of FACETS[R[i + 5]]) { const d = g[0] * x + g[1] * y + g[2] * z - g[3] * s; if (d > best) { best = d; f = g; } } n[0] = c * f[0] + q * f[2]; n[1] = f[1]; n[2] = -q * f[0] + c * f[2]; return best;
   }
   /* 이미 d 만큼 가까운 것이 있을 때, 그보다 가까운 것 */ nearer(L, p, n, d) { const m = this.m ||= [0, 0, 0]; for (const k of L) { const l = this.one(k, p, m); if (l < d) { d = l; n[0] = m[0]; n[1] = m[1]; n[2] = m[2]; } } return d; }
+  /* q 에서 d 보다 가까운 것의 이름 */ what(q, d) { const m = [0, 0, 0]; let w; for (const k of this.close(q[0], q[2])) { const l = this.one(k, q, m); if (l < d) { d = l; w = k < 0 ? 'tree' : 'rock'; } } return w; }
   /* (x, z)에서 y 아래로 처음 만나는 바위의 윗면. 없으면 -FAR */
   top(x, z, y, n) { let best = -FAR; const { R } = this; for (const k of this.close(x, z)) { if (k < 0) continue; const i = k * 8, s = R[i + 3], a = R[i + 4], c = cos(a), q = sin(a), X = x - R[i], Z = z - R[i + 2], u = c * X - q * Z, w = q * X + c * Z; let lo = -FAR, hi = FAR, f = null; for (const g of FACETS[R[i + 5]]) { const d = g[3] * s - g[0] * u - g[2] * w; if (abs(g[1]) < 1e-6) { if (d < 0) { hi = -FAR; break; } } else if (g[1] > 0) { const h = d / g[1]; if (h < hi) { hi = h; f = g; } } else lo = max(lo, d / g[1]); } if (hi <= lo) continue; const h = hi + R[i + 1]; if (lo + R[i + 1] <= y && h > best) { best = h; if (n) { n[0] = c * f[0] + q * f[2]; n[1] = f[1]; n[2] = -q * f[0] + c * f[2]; } } } return best; }
   /* 그 자리에 찬 잎과 잔가지와 거기 얹힌 눈(kg/m³). 눈만은 hung 에 적는다. 수관 1m² 의 눈이 원뿔(넓은잎나무는 럭비공) 속에 고루 얹힌 것으로 본다 */
@@ -84,6 +85,7 @@ export function plant(p, data) {
     clear: (q, n) => { const d = land.clear(q, n), r = min(d, 24); return G.nearer(G.list(q[0], q[2], q[0], q[2], r), q, n, d); },
     sweep: (q, d, solid) => G.sweep(q, d, land.sweep(q, d, solid)),
     /* 눈과 빛줄기는 잎도 뚫지 못한다 */ see: (q, d) => G.sweep(q, d, land.sweep(q, d), true),
-    leaf: (x, y, z) => G.leaf(x, y, z)
+    leaf: (x, y, z) => G.leaf(x, y, z),
+    /* 그 자리에서 가장 가까운 것의 이름 */ what: q => G.what(q, land.gap(q, [0, 0, 0])) ?? land.what?.(q)
   });
 }

@@ -1,6 +1,6 @@
 /* 땅과 공중을 오가는 한 몸. 움직이는 법칙은 flight.js 하나뿐이고, 여기서는 그 몸에 일어난 일을 읽는다 */
 import { Flight, DT, POSE, upright, idle } from './flight.js';
-import { pose, inertia, G } from './body.js'; import { STAND } from './legs.js';
+import { pose, inertia, G } from './body.js'; import { STAND } from './legs.js'; import { blame } from './crash.js';
 const { hypot, min } = Math;
 /* 이보다 센 충격(m/s²)을 받으면 다친다. 땅이든 물이든 같다 */
 export const HURT = 10 * G; 
@@ -17,7 +17,7 @@ export class Player {
   handle() { const { f } = this, c = f.chute; if (this.over) return ''; if (!c.out) { pose(f.q, f.f0); c.toss(f); return 'toss'; } if (c.tied) { c.cut(); return 'cut'; } if (this.on && hypot(...f.v) < 1) { c.pack(); return 'pack'; } return ''; }
   /* 발이 땅에 닿아 있는가. 물리는 이것을 묻지 않는다 */
   get on() { return this.f.legs.touch; }
-  step(I, wind) { if (this.over) return; const { f } = this; copy(f, this.eve ||= {}); f.step(I, wind, this.g); this.air = f.legs.touch ? 0 : this.air + DT; const jolt = hypot(...f.felt); if (jolt > this.limit) this.over = { jolt, speed: hypot(...f.v0), wet: this.g.wet(f.x[0], f.x[2]), at: [...f.x] }; }
+  step(I, wind) { if (this.over) return; const { f } = this; copy(f, this.eve ||= {}); f.step(I, wind, this.g); this.air = f.legs.touch ? 0 : this.air + DT; const jolt = hypot(...f.felt); if (jolt > this.limit) this.over = { jolt, ...blame(f, this.g, this.limit), wet: this.g.wet(f.x[0], f.x[2]), at: [...f.x] }; }
   /* 마지막 한 걸음을 무른다. 부딪혔다면 부딪히기 직전이다 */ rewind() { copy(this.eve, this.f); return this; }
 }
 function copy(a, b, keep) { for (const k of Object.keys(a)) { const v = a[k]; if (keep?.has(k)) continue; if (v === null || typeof v !== 'object') b[k] = v; else if (ArrayBuffer.isView(v)) { if (b[k]) b[k].set(v); else b[k] = v.slice(); } else if (Array.isArray(v)) b[k] = v.map(x => Array.isArray(x) ? [...x] : x); else { b[k] ||= {}; copy(v, b[k], keep); } } }
